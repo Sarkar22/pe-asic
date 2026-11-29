@@ -1,11 +1,12 @@
 # Coverage
 
 Updated 2026-11-29: every run of section 2.4 and every program bench run again, on this RTL with the programs and
-benches of `c339fe9` (sections 1, 2.2, 2.4, 3, 4 and 5). Before that, 2026-11-27: a note on the SD and CAN benches
-(section 2.4), and the earlier list of planted bugs run again in full on this RTL (section 2.5); 2026-11-23: RKIND
-3's decoder with its structural rule and keep test, and a reception of RKIND 3 that keeps the *p*, RGAIN and RACQ it
-started with (5.9.6); timed samples' RESYNC with RACQ (5.9.6); SMODE 2's end at the violating bit (5.9.7); and
-2026-11-21: the half cycles (THALF, RKIND 3, REOP's byte end) and the Manchester byte end.
+benches of `c339fe9`, and then the SWIM, AVR PDI and NES benches that `8c037d3` added (sections 1, 2.2, 2.4, 3, 4
+and 5). Before that, 2026-11-27: a note on the SD and CAN benches (section 2.4), and the earlier list of planted
+bugs run again in full on this RTL (section 2.5); 2026-11-23: RKIND 3's decoder with its structural rule and keep
+test, and a reception of RKIND 3 that keeps the *p*, RGAIN and RACQ it started with (5.9.6); timed samples' RESYNC
+with RACQ (5.9.6); SMODE 2's end at the violating bit (5.9.7); and 2026-11-21: the half cycles (THALF, RKIND 3,
+REOP's byte end) and the Manchester byte end.
 
 Three measures of how much of the chip the tests reach, all from one set of runs:
 
@@ -265,23 +266,27 @@ The bench step, with 4 benches at once, ran out of memory under the 24 GiB limit
 words had ended, and `coverage.sh` stopped there. The other six ran afterwards, on the same models: five words by
 `coverage.sh`'s own command line, one at a time, and the word `eth`'s two benches, the 10BASE-T bench and the
 half-duplex node's, each alone in a process of its own (its three self-tests, which make no chip, were left out).
-Each counted its chips through `vlcov.py` as `coverage.sh` does, with a garbage collection before each new chip, so
-that the chips a bench no longer holds are freed at once; that changes no count (three benches run both ways give
-the same count at every point). A bench's counts depend only on its own stimulus, which it draws from its own seeded
+Then `coverage.sh` gained the words `nes`, `swim` and `avr_pdi`, for the NES, SWIM and AVR PDI benches that
+`8c037d3` added, and those three benches ran in the same way, each alone in a process of its own, as did `words`
+again, which now also assembles their four programs; together they hit no point that the other runs miss. Each
+counted its chips through `vlcov.py` as `coverage.sh` does, with a garbage collection before each new chip, so that
+the chips a bench no longer holds are freed at once; that changes no count (three benches run both ways give the
+same count at every point). A bench's counts depend only on its own stimulus, which it draws from its own seeded
 generators, not on the benches or the process beside it. The reports were made from all the count files as
 `coverage.sh` makes them.
 
-The program benches on the RTL: 989 checks, all pass, the same 989 as on `sim/sim.py`, program by program, from the
-25 benches of `programs/check.py` at `c339fe9` other than the 4 self-tests of its protocol checkers: `words`,
+The program benches on the RTL: 1,071 checks, all pass, the same 1,071 as on `sim/sim.py`, program by program, from
+the 28 benches of `programs/check.py` at `8c037d3` other than the 4 self-tests of its protocol checkers: `words`,
 `basic`, `standard`, `trimmed`, `extra`, `manchester`, `dmx`, `ps2`, `mdio`, `jtag_chain`, `swd_host`, `i2c_target`,
 `usb_tx`, `usb_rx`, `usb_dev`, `can`, `bypass`, `eth`, `eth_hd`, `usb_enum`, `spi_unit`, `can_unit`, `sd_unit`,
-`unit_small` and `i2s` (`words` only assembles the programs, so it makes no chip). `coverage.sh` names 24 words, and
-`check.py` runs every bench whose name holds one, so its word `eth` also runs `eth_hd` and three of the self-tests,
-and `can_unit` runs under `can` too. Among the checks: the 10BASE-T bench's 96, the half-duplex node's 77
-(collisions, deference and backoff, and clause 14's link integrity test and jabber), the USB enumeration's 88, the
-SD host's 39 and the CAN unit's 74. `eth_hd.py` runs 42 of its checks, its long runs of the link integrity test and
-jabber, among them 14 broken copies of the program that those runs must catch, in 4 worker processes, whose counts
-`coverage.sh` doesn't collect; counted apart, they hit no point that the other runs miss.
+`unit_small`, `i2s`, `swim`, `avr_pdi` and `nes` (`words` only assembles the programs, so it makes no chip).
+`coverage.sh` names 27 words, and `check.py` runs every bench whose name holds one, so its word `eth` also runs
+`eth_hd` and three of the self-tests, and `can_unit` runs under `can` too. Among the checks: the 10BASE-T bench's
+96, the half-duplex node's 77 (collisions, deference and backoff, and clause 14's link integrity test and jabber),
+the USB enumeration's 88, the SD host's 39, the CAN unit's 74, the SWIM host's 23, the AVR PDI programmer's 24, and
+the NES bench's 31 for the console and the pad. `eth_hd.py` runs 42 of its checks, its long runs of the link
+integrity test and jabber, among them 14 broken copies of the program that those runs must catch, in 4 worker
+processes, whose counts `coverage.sh` doesn't collect; counted apart, they hit no point that the other runs miss.
 
 ### 2.5 Planted bugs
 
@@ -399,7 +404,7 @@ is reached; of the new toggle points, 18 never toggle, the zero-extended top bit
 | `pe_decode` | 91 of 91 (100.0%) | 0 of 0 (-) | 62 of 62 (100.0%) |
 | all | 312 of 313 (99.7%) | 660 of 688 (95.9%) | 13154 of 13392 (98.2%) |
 
-On 2026-11-29, every run of section 2.4 of that day and the 25 program benches on the RTL give the table above but
+On 2026-11-29, every run of section 2.4 of that day and the 28 program benches on the RTL give the table above but
 for one toggle point, bit 15 of `pwh_q` falling (section 3.4), which the `fcs` images reach now: `pe_shift` 6414 of
 6576 toggle points (97.5%), and 13155 of 13392 (98.2%) in all.
 

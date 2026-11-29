@@ -1,6 +1,6 @@
 # Programs
 
-The programs of section 11.2 of [`docs/ISA.md`](../docs/ISA.md), 62 files, with the benches that check
+The programs of section 11.2 of [`docs/ISA.md`](../docs/ISA.md), 66 files, with the benches that check
 them on the simulator in [`sim/`](../sim). Python 3, standard library only.
 
 ## Running
@@ -8,7 +8,7 @@ them on the simulator in [`sim/`](../sim). Python 3, standard library only.
 From the repository root:
 
 ```
-python3 programs/check.py            # every bench: about 45 minutes on one core
+python3 programs/check.py            # every bench: about 45 minutes with 4 cores (bench/eth_hd.py runs 4 workers)
 python3 programs/check.py can usb    # only the benches whose names contain one of the words
 ```
 
@@ -22,22 +22,26 @@ same command on every push and pull request.
 - The firmware sees only its pads and the mailbox, as on the chip. The bench loads it with the host
   calls of `sim/sim.py` and talks to it through the mailbox words.
 - Device models (a UART sender, SPI and I2C targets, an EEPROM, a TAP chain, an SWD target, a PS/2 host,
-  USB and CAN nodes, and so on) react to pad levels only. The board model is a wired-AND bus with pull-ups,
-  and some benches add a rise time, skew, jitter or clock error.
+  USB and CAN nodes, an STM8's SWIM, an ATxmega's PDI, a CD4021B shift register and NES consoles, and so on)
+  react to pad levels only. The board model is a wired-AND bus with pull-ups, and some benches add a rise
+  time, skew, jitter or clock error.
 - Decoders take the recorded pin trace and the protocol's own parameters and rules, never a constant or
   label of the program. Timing limits come from the protocol documents: UM10204 for I2C, the WS2812B
   and DS18B20 datasheets, ANSI E1.11 for DMX512, IEEE 1149.1 for JTAG, ADIv5 for SWD, USB 2.0 for low
   speed, the Bosch CAN 2.0 specification, IEEE 802.3 Clause 22 for MDIO, LIN 2.1, IEEE 1284, the NEC IR
-  format, HDMI CEC, Chapweske's description of PS/2, the Philips I2S bus specification for I2S, and the
-  TDM mode of TI's TLV320ADC3140 data sheet for TDM. Each bench says which numbers it uses. SPI sets no
-  clock rate, so the SPI benches use the rates section 11.2 gives.
+  format, HDMI CEC, Chapweske's description of PS/2, the Philips I2S bus specification for I2S, the TDM mode
+  of TI's TLV320ADC3140 data sheet for TDM, ST's UM0470 for SWIM, chapter 32 of the XMEGA AU manual (8331)
+  for PDI, and TI's CD4021B data sheet (SCHS024C) for the NES gamepad's shift register; no first-hand document
+  gives the NES console's own timing, so its bench names the secondary sources it takes it from. Each bench
+  says which numbers it uses. SPI sets no clock rate, so the SPI benches use the rates section 11.2 gives.
 - Many checks run a program on every thread and at all four alignments of its start cycle. A thread
   whose deadline passes sets LATE, and most checks count LATE, ILL or a bus conflict as a failure.
 - Several benches plant faults: glitches, NACKs, clock stretching, stuck lines, wrong CRCs and parities,
   host stalls. Some benches also run deliberately broken copies of a program and check that they fail.
 
 Most device models and decoders were written alongside the firmware, so a misreading shared by both would
-not show; the three checkers of the next section were written before it. Nothing here has run on hardware.
+not show; the three checkers of the next section were written before it, and the three of the section after
+that before their programs were ported. Nothing here has run on hardware.
 
 ## Checkers for 10BASE-T and USB low speed
 
@@ -86,6 +90,35 @@ functions. `eth.py` holds its partner cases (`link_line`, and `probe_line` for a
 frame, usb-protocol and crccheck for every USB packet, request and descriptor. Its teeth are misreadings that a
 program and its checker share, which the benches pass and it catches.
 
+## Checkers for SWIM, AVR PDI and the NES gamepad
+
+`advanced/swim.s`, `advanced/avr_pdi.s`, `extra/nes_console.s` and `extra/nes_pad.s` were first written on
+2026-10-31 from sections 1 to 11 of `docs/ISA.md` alone, and ported to today's instruction set on 2026-11-29.
+Before the port, three checkers in `bench/` were written from the protocol documents:
+
+- `swim_check.py` judges the SWIM wire against ST's UM0470: the entry sequence, the synchronization frame and the
+  300 ns after it, every bit the host sends against Table 3 (scaled from its 100 ns sampling period to the 8 MHz
+  SWIM clock) and against the target's thresholds for reading a bit, frames with header, parity and acknowledge,
+  a NACKed frame sent again, ROTF, WOTF and SRST, the communication reset and the change of speed.
+- `pdi_check.py` judges PDI_CLK and PDI_DATA against chapter 32 of the XMEGA AU manual: the enable sequence (with
+  the reset pulse width of the ATxmega A4U data sheet), the clock's floor of about 10 kHz, data set up on the
+  falling edge, frames with even parity and two stop bits, BREAK and IDLE, contention, the programmer's IDLE bit
+  after a read, and the instructions with their operands.
+- `nes_check.py` judges both NES roles against TI's CD4021B data sheet: the console's latch and clock against the
+  part's minimum widths, removal time and clock rate, and its frames against the timing that secondary sources
+  give; the pad's data line against a CD4021B run on the same latch and clock, within its propagation delay.
+
+Three rules changed after the port, each named in its module's docstring with its reason: in `swim_check.py` the
+SWIM clock that Table 3 and the communication reset's 128 clocks are stated against was split from the target's own
+sampling clock (one parameter had moved both with a target clock 4% off), and a host frame with a wrong parity bit
+now fails, as its docstring had said; in `pdi_check.py` a start bit sent to a disabled PDI now fails, as its
+docstring had said. `swim_check.py` also no longer lists the speed as a check of its own, since nothing could fail
+it; the speed only picks the windows.
+
+Their benches, `swim.py`, `avr_pdi.py` and `nes.py`, plant damaged frames (a wrong parity, a low stop bit, NACKs, a
+missing acknowledge), take the timing the documents give to its limits, and end with broken copies of the
+programs and broken device models, each of which must fail.
+
 ## Layout
 
 - `basic/`: UART, SPI, write-only I2C, WS2812 and 1-Wire, plus a memory load. Section 11.1's 101-, 97- and
@@ -93,10 +126,10 @@ program and its checker share, which the benches pass and it catches.
 - `standard/`: the four programs of the 135-word set in section 11.1 (UART TX and RX, SPI, the full I2C
   controller), and more protocols written with them.
 - `trimmed/`: UART TX, UART RX and the I2C controller cut down so that four programs fit one 128-word memory.
-- `extra/`: six more protocols.
+- `extra/`: six more protocols, and the NES gamepad's console and pad.
 - `advanced/`: larger programs. Some use two or three threads, and `usb_dev.s`, `can.s`, `eth_arp.s`,
-  `eth_hd.s`, `usb_enum.s`, `spi_unit.s`, `can_unit.s`, `sd_unit.s`, `i2s_ctl.s` and `i2s_tgt.s` need the
-  512-word memory.
+  `eth_hd.s`, `usb_enum.s`, `spi_unit.s`, `can_unit.s`, `sd_unit.s`, `i2s_ctl.s`, `i2s_tgt.s`, `swim.s` and
+  `avr_pdi.s` need the 512-word memory.
 - `bench/`: the benches. `check.py` runs the modules listed in its `BENCHES`.
 
 Names repeat across folders, as different code, with two exceptions: `basic/uart_tx.s`,
@@ -145,6 +178,8 @@ push-pull line on an open-drain bus).
 | `extra/i2c.s` | I2C controller, read and write | The same cases as `trimmed/i2c.s` |
 | `extra/lin.s` | LIN responder header | Identifiers with the commander's clock 14% fast and slow; bad parity rejected |
 | `extra/nec_tx.s` | NEC IR transmit | Carrier frequency and duty, leader, bit times and the 32-bit frame, from the pad |
+| `extra/nes_console.s` | NES console reading a gamepad | 60 Hz frames against a CD4021B model with tPD up to 320 ns: every byte (patterns that differ reversed), every frame period, the latch and clock inside the part's limits at 5 V and as the secondary sources state; 4 threads x 2 alignments |
+| `extra/nes_pad.s` | NES gamepad: the pad's CD4021B | Against the quoted, the measured and a minimum-width console: the data line within tPD of a CD4021B run on the same pins at every edge and 0 after the eighth bit, the measured console also on 4 threads x 4 alignments; clock half periods down to 12 cycles; a latch in mid-frame; buttons posted while the latch is high |
 | `advanced/manch_rx.s` | Manchester receive with clock recovery | Four rates on every thread at several phases, a 600-byte frame with the sender 2% fast, runs of 0x00 and 0xFF, three frames, line idling high |
 | `advanced/dmx_tx.s` | DMX512 transmit | A full 512-slot universe decoded at the pad with break and MAB measured; every thread and alignment; a 1.4 ms host stall |
 | `advanced/dmx_rx.s` | DMX512 receive | Slot windows at 1, 250 and 509; shortest legal break and MAB; long break; sender 2% fast and slow; marks between slots; non-zero start code ignored |
@@ -153,6 +188,8 @@ push-pull line on an open-drain bus).
 | `advanced/mdio_phy.s` | MDIO PHY, Clause 22 | Follows MDC at half periods 100 down to 20; MDIO moves 3 cycles after MDC rises |
 | `advanced/jtag.s` | JTAG scan engine | Two-TAP chain IDCODEs, IR scan, BYPASS and Pause-DR at half periods 250 down to 9, TAP states walked by a pad decoder; every thread and alignment |
 | `advanced/swd.s` | SWD host | DPIDR, writes and posted AP reads at 0.1 and 1 MHz; LATE reported past the limit; WAIT, FAULT, no response and parity errors; contention checked every cycle |
+| `advanced/swim.s` | SWIM host (STM8) | Entry, synchronization frame, ROTF, WOTF and SRST at low and high speed against a target from UM0470, every host low inside Table 3's windows; target NACKs sent again; target bytes with wrong parity NACKed; a missing acknowledge and the NACK limit reported; communication reset; rise time and the target's clock at their limits; 4 threads x 2 alignments |
+| `advanced/avr_pdi.s` | AVR PDI programmer (ATxmega) | Enable and the instructions from LDCS to LD *(ptr++) against a PDI from the XMEGA AU manual, every edge, frame, guard bit and contention judged; damaged frames flagged; two BREAKs after a collision; the clock's floor; the PDI's data delay; 4 threads x 4 alignments |
 | `advanced/i2c_tgt.s` | I2C target, 32 bytes | Write and random read at 100 and 400 kHz with rise times; ACK 3 cycles after the SCL fall; wrong addresses ignored; repeated START; pointer wrap |
 | `advanced/i2c_fp.s` | I2C target, 1 MHz build | At the UM10204 Fast-mode Plus minimums with rise time up to 120 ns: bytes right and SDA valid within 0.45 us of each SCL fall |
 | `advanced/usb_tx.s` | USB low-speed transmit | Handshake, data and token packets decoded with NRZI, stuffing and EOP; every thread and alignment; every edge on the 33-cycle grid |

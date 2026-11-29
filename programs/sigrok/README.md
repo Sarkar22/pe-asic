@@ -21,8 +21,9 @@ python3 programs/sigrok/check.py --rtl      # on the RTL through verif/rtl_chip.
   prints `SKIP` and exits 0.
 - `--rtl` needs the `stub` Verilator models of [`verif/Makefile`](../../verif/Makefile) at depths 128 and 512, in
   `verif/build/`, or in the folder `--build DIR` or `$PE_BUILD` names.
-- Each decoded run leaves a VCD file in `programs/sigrok/work/sim/` or `work/rtl/` (git-ignored; `--work DIR`
-  puts them elsewhere). Open one in PulseView, or run `sigrok-cli -i <file> -P <decoder>` on it.
+- Each decoded run leaves a VCD file, or a sigrok session file (`.sr`) for SWIM, in `programs/sigrok/work/sim/`
+  or `work/rtl/` (git-ignored; `--work DIR` puts them elsewhere). Open one in PulseView, or run
+  `sigrok-cli -i <file> -P <decoder>` on it.
 - Each check prints one `PASS` or `FAIL` line under a `---` line naming its program or programs, then a table per
   program. The exit status is non-zero if any check fails or a group crashes. `--json FILE` writes the table.
 - [`.github/workflows/sigrok.yaml`](../../.github/workflows/sigrok.yaml) runs the simulator pass on every push.
@@ -36,6 +37,8 @@ python3 programs/sigrok/check.py --rtl      # on the RTL through verif/rtl_chip.
    pulls and the pull-ups.
 2. **The VCD file.** Those 24 lines, named `uo0`..`uo7`, `ui0`..`ui7` and `uio0`..`uio7`, with a 10 ns timescale
    and two ticks per 20 ns cycle (sigrok takes a timescale of 1, 10 or 100 units), so sigrok samples at 100 MHz.
+   The SWIM runs are written as sigrok session files (`.sr`) of the same 24 lines instead, because sigrok's `swim`
+   decoder needs the sample rate when the session starts (below).
 3. **The scenario** is the bench's own: its case function or scenario code, its device models, its rates, threads
    and alignments. Where a bench's run stops right after the last event, the scenario runs the board on, idle,
    long enough for sigrok to close it (a WS2812 reset, the end of a 1-Wire slot, CEC's ACK timeout, two idle LIN
@@ -52,7 +55,7 @@ python3 programs/sigrok/check.py --rtl      # on the RTL through verif/rtl_chip.
    so on. Where the stimulus plants a fault (a glitch, a low stop bit, a corrupted CRC, a wrong parity, an absent
    device), the fault must show, in its place.
 7. **The bench's own decoder**, where the bench has one for that bus (UART, SPI, I2C, WS2812, 1-Wire, DMX512, MDIO,
-   JTAG, SWD, USB, CAN, I2S, SD), runs on the same record and must agree with sigrok.
+   JTAG, SWD, USB, CAN, I2S, SD, SWIM), runs on the same record and must agree with sigrok.
 8. **Under `--rtl`** each scenario runs on the simulator first, then on the RTL, and the RTL's record, every pad and
    board level of every cycle, must equal the simulator's. The decode is of the RTL's record.
 9. **HDMI CEC's signal free time** (HDMI CEC 1.4, CEC 9.1) is measured on the record at every start bit that sigrok
@@ -65,14 +68,14 @@ with its VCD file, and does not fail. Any other difference fails.
 
 ## Results
 
-One run with `--rtl`, on the RTL of `src/` (unchanged since commit `04f143e`): **407 checks, 407 PASS**. 850 scenario runs
-(802 with sigrok, 36 of the CRC programs, 12 teeth) and 974 decodes by sigrok, one VCD file each (a run may decode several
-buses, or one window per packet). Of the 962 decodes of scenarios, 940 are as the stimulus wants and 22 are known
-differences, listed below, on the simulator and on the RTL alike; the other 12 are the teeth, all caught. In all 850
-runs the RTL's record equals the simulator's, every pad and board level of every cycle: 308,119 changes over 86.7
-million cycles in the runs with sigrok alone. The simulator pass alone is 245 checks in 239 s; the `--rtl` run, which
-runs every scenario on both, takes 1,086 s, on one core. The CEC runs take 518 s of that: a CEC bit is 2.4 ms,
-120,000 cycles.
+One run with `--rtl`, on the RTL of `src/` (unchanged since commit `04f143e`): **424 checks, 424 PASS**. 882 scenario
+runs (834 with sigrok, 36 of the CRC programs, 12 teeth) and 1,007 decodes by sigrok, one VCD file each, or a sigrok
+session file for SWIM (a run may decode several buses, or one window per packet). Of the 995 decodes of scenarios, 973
+are as the stimulus wants and 22 are known differences, listed below, on the simulator and on the RTL alike; the other
+12 are the teeth, all caught. In all 882 runs the RTL's record equals the simulator's, every pad and board level of
+every cycle: 354,169 changes over 101.2 million cycles in the runs with sigrok alone. The simulator pass alone is 255
+checks in 262 s; the `--rtl` run, which runs every scenario on both, takes 1,170 s, on one core. The CEC runs take 499 s
+of that: a CEC bit is 2.4 ms, 120,000 cycles.
 
 Per program: a run of an image with several programs counts for each program of its group, and each decode for the
 program whose bus it is (and for a memory load running beside it), so shared runs count more than once. Simulator
@@ -83,12 +86,12 @@ program appears in (bytes, events, frames).
 |---|---|---|---|---|---|---|
 | `basic/i2c_write.s` | i2c | 34 | 388 items | 34 of 34 | 34 of 34 | 8 s |
 | `basic/memhog.s` | uart (baudrate=115200); i2c; onewire_link > onewire_network | 1 | 23 items | 3 of 3 | 3 of 3 | 0 s |
-| `basic/onewire.s` | onewire_link > onewire_network | 24 | 66 items | 24 of 24 | 24 of 24 | 24 s |
+| `basic/onewire.s` | onewire_link > onewire_network | 24 | 66 items | 24 of 24 | 24 of 24 | 22 s |
 | `basic/spi.s` | spi (cpol=0/1 cpha=0/1) | 99 | 804 items | 99 of 99 | 99 of 99 | 11 s |
 | `basic/uart_rx.s` | uart (baudrate=115200/1000000) | 22 | 394 items | 22 of 22 | 22 of 22 | 9 s |
 | `basic/uart_tx.s` | uart (baudrate=115200/1000000/4166667/9600/1526) | 39 | 217 items | 39 of 39 | 39 of 39 | 13 s |
 | `basic/ws2812.s` | rgb_led_ws281x | 10 | 850 items | 10 of 10 | 10 of 10 | 3 s |
-| `standard/cec.s` | cec | 6 | 183 frames | 21 of 21 | 21 of 21 | 518 s |
+| `standard/cec.s` | cec | 6 | 183 frames | 21 of 21 | 21 of 21 | 499 s |
 | `standard/crc16.s` | no decoder: binascii.crc_hqx | 16 | - | 16 of 16 | 16 of 16 | 0 s |
 | `standard/crc32.s` | no decoder: zlib.crc32 | 16 | - | 16 of 16 | 16 of 16 | 1 s |
 | `standard/crc8.s` | no decoder: catalogue check value 0xA1 | 4 | - | 4 of 4 | 4 of 4 | 0 s |
@@ -103,20 +106,23 @@ program appears in (bytes, events, frames).
 | `standard/reflex.s` | no decoder: a reaction time, not a protocol | 0 | - | - | - | 0 s |
 | `standard/spi.s` | spi (cpol=0/1 cpha=0/1) | 51 | 108 items | 51 of 51 | 51 of 51 | 2 s |
 | `standard/uart_rx.s` | uart (baudrate=115200/1000000/500000) | 12 | 42 items | 12 of 12 | 12 of 12 | 2 s |
-| `standard/uart_tx.s` | uart (baudrate=115200/9600/4166667/3846154) | 19 | 45 items | 19 of 19 | 19 of 19 | 6 s |
+| `standard/uart_tx.s` | uart (baudrate=115200/9600/4166667/3846154) | 19 | 45 items | 19 of 19 | 19 of 19 | 5 s |
 | `standard/ws2812.s` | rgb_led_ws281x | 4 | 32 bits | 4 of 4 | 4 of 4 | 1 s |
 | `trimmed/i2c.s` | i2c > eeprom24xx | 12 | 234 items | 12 of 12 | 12 of 12 | 7 s |
 | `trimmed/uart_rx.s` | uart (baudrate=115200/1000000/500000) | 9 | 35 items | 9 of 9 | 9 of 9 | 1 s |
 | `trimmed/uart_tx.s` | uart (baudrate=115200/3846154) | 9 | 34 items | 9 of 9 | 9 of 9 | 1 s |
 | `extra/i2c.s` | i2c > eeprom24xx | 11 | 213 events | 11 of 11 | 11 of 11 | 7 s |
-| `extra/lin.s` | uart (baudrate=22327/19201/16843) > lin | 6 | 180 events | 6 of 6 | 6 of 6 | 67 s |
-| `extra/nec_tx.s` | ir_nec (polarity=active-high cd_freq=38000) | 2 | 10 fields | 2 of 2 | 2 of 2 | 74 s |
+| `extra/lin.s` | uart (baudrate=22327/19201/16843) > lin | 6 | 180 events | 6 of 6 | 6 of 6 | 65 s |
+| `extra/nec_tx.s` | ir_nec (polarity=active-high cd_freq=38000) | 2 | 10 fields | 2 of 2 | 2 of 2 | 71 s |
+| `extra/nes_console.s` | spi (cpol=1 cpha=0 cs_polarity=active-low) > nes_gamepad | 5 | 16 frames | 5 of 5 | 5 of 5 | 73 s |
+| `extra/nes_pad.s` | spi (cpol=1 cpha=0 cs_polarity=active-low) > nes_gamepad | 8 | 33 frames | 8 of 8 | 8 of 8 | 6 s |
 | `extra/parallel.s` | parallel (clock_edge=rising) | 12 | 84 bytes | 12 of 12 | 12 of 12 | 1 s |
-| `extra/spi_target.s` | spi (cpol=0 cpha=0) | 36 | 432 bytes | 36 of 36 | 36 of 36 | 6 s |
+| `extra/spi_target.s` | spi (cpol=0 cpha=0) | 36 | 432 bytes | 36 of 36 | 36 of 36 | 5 s |
 | `extra/swd.s` | swd | 12 | 48 events | 12 of 12 | 12 of 12 | 5 s |
+| `advanced/avr_pdi.s` | avr_pdi | 9 | 152 commands | 10 of 10 | 10 of 10 | 3 s |
 | `advanced/can.s` | can (nominal_bitrate=500000/497512/502513/495050/505051/490196/510204 sample_point=75.0) | 39 | 727 frames | 39 of 39 | 39 of 39 | 14 s |
 | `advanced/can_unit.s` | can (nominal_bitrate=500000/1000000 sample_point=75.0) | 28 | 447 frames | 28 of 28 | 28 of 28 | 11 s |
-| `advanced/dmx_rx.s` | dmx512 | 13 | 2172 slots | 33 of 33 | 33 of 33 | 55 s |
+| `advanced/dmx_rx.s` | dmx512 | 13 | 2172 slots | 33 of 33 | 33 of 33 | 54 s |
 | `advanced/dmx_tx.s` | dmx512 | 10 | 795 slots | 28 of 28 | 28 of 28 | 23 s |
 | `advanced/i2c_fp.s` | i2c | 15 | 525 events | 15 of 15 | 15 of 15 | 1 s |
 | `advanced/i2c_tgt.s` | i2c | 15 | 525 events | 15 of 15 | 15 of 15 | 4 s |
@@ -126,15 +132,16 @@ program appears in (bytes, events, frames).
 | `advanced/manch_rx.s` | no decoder: no plain Manchester decoder | 0 | - | - | - | 0 s |
 | `advanced/mdio_phy.s` | mdio | 11 | 55 frames | 11 of 11 | 11 of 11 | 4 s |
 | `advanced/mdio_sta.s` | mdio | 12 | 48 frames | 12 of 12 | 12 of 12 | 4 s |
-| `advanced/ow_unit.s` | onewire_link > onewire_network | 10 | 40 events | 10 of 10 | 10 of 10 | 54 s |
-| `advanced/ps2_dev.s` | ps2 | 15 | 64 frames | 32 of 32 | 32 of 32 | 43 s |
-| `advanced/sd_unit.s` | sdcard_sd | 11 | 302 tokens | 11 of 11 | 11 of 11 | 14 s |
+| `advanced/ow_unit.s` | onewire_link > onewire_network | 10 | 40 events | 10 of 10 | 10 of 10 | 53 s |
+| `advanced/ps2_dev.s` | ps2 | 15 | 64 frames | 32 of 32 | 32 of 32 | 42 s |
+| `advanced/sd_unit.s` | sdcard_sd | 11 | 302 tokens | 11 of 11 | 11 of 11 | 13 s |
 | `advanced/spi_unit.s` | spi (cpol=0/1 cpha=0/1) | 16 | 496 bytes | 16 of 16 | 16 of 16 | 1 s |
 | `advanced/swd.s` | swd | 16 | 420 events | 16 of 16 | 16 of 16 | 7 s |
+| `advanced/swim.s` | swim | 10 | 709 tokens | 10 of 10 | 10 of 10 | 37 s |
 | `advanced/uart_bypass.s` | uart (baudrate=3125000/1000000/115207) | 22 | 276 bytes | 44 of 44 | 44 of 44 | 3 s |
-| `advanced/uart_par_unit.s` | uart (baudrate=1000000/115207/8333333 parity=even/odd) | 8 | 154 bytes | 8 of 8 | 8 of 8 | 3 s |
+| `advanced/uart_par_unit.s` | uart (baudrate=1000000/115207/8333333 parity=even/odd) | 8 | 154 bytes | 8 of 8 | 8 of 8 | 2 s |
 | `advanced/usb_dev.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 9 | 73 packets | 9 of 9 | 9 of 9 | 2 s |
-| `advanced/usb_enum.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) > usb_request; usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 15 | 1008 packets | 15 of 15 | 15 of 15 | 45 s |
+| `advanced/usb_enum.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) > usb_request; usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 15 | 1008 packets | 15 of 15 | 15 of 15 | 44 s |
 | `advanced/usb_rx.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 9 | 51 packets | 9 of 9 | 9 of 9 | 1 s |
 | `advanced/usb_tx.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 15 | 15 packets | 15 of 15 | 15 of 15 | 1 s |
 | `advanced/ws2812_unit.s` | rgb_led_ws281x | 7 | 1050 LEDs | 7 of 7 | 7 of 7 | 5 s |
@@ -235,6 +242,21 @@ either goes round it, as listed here, or reports the run as a known difference.
   it reads the new level, so a program that moves MOSI on the sampling edge decodes as if right (the bench's
   decoder catches that one by its setup time).
 - `uart` reports a framing error on a LIN break's null character; that is part of the break.
+- `swim`: it reads its sample rate when the session starts, which sigrok-cli 0.7.2 knows then for a session file but
+  not for a VCD file, so on a VCD file it stops with "no attribute 'samplerate'". `advanced/swim.s`'s runs are
+  written as session files. It doesn't check parity, passes only acknowledged bytes up, and takes the host's own
+  16 us lows (the entry's first low and the communication reset) for synchronization frames, as the expected
+  tokens do.
+- `avr_pdi`: its BREAK branch compares a bit with the string '0', so at a BREAK's eleventh low bit it calls put()
+  with no end sample and stops with a TypeError. The run with two BREAKs is decoded in two windows, before the first
+  BREAK and from the end of the second. It reads one stop bit (its own note says why), so a frame whose second stop
+  bit is low reads as good and its low starts a false frame: that fault is judged by the bench alone. It passes only
+  good frames up, so after a damaged frame its instructions take the next frames as the missing data: those runs are
+  judged on the errors' bit slots and on the commands before the first one.
+- `nes_gamepad`: it prints "Gamepad is not connected" for the byte 0x00, which is all eight buttons pressed (an
+  unconnected port reads high on the wire, as no press does); the scenario reads that line as 0x00. Under it, `spi`
+  runs in mode 2 with the latch as an active-low chip select, so each frame is one word with A in bit 7; it samples
+  at the falling clock edge.
 
 ## Programs without a decoder
 

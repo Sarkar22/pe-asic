@@ -7,7 +7,7 @@ A Tiny Tapeout design for IHP SG13CMOS5L that emulates digital protocols after f
 - [Read the documentation for project](docs/info.md)
 - [Instruction set: the full specification](docs/ISA.md)
 - [Simulator and assembler: run a program in Python](sim/README.md)
-- [Protocol programs: 62 programs and the benches that check them](programs/README.md)
+- [Protocol programs: 66 programs and the benches that check them](programs/README.md)
 - [Host for the demo board: the link from MicroPython, and a first power-on test](host/README.md)
 - [Protocols: what the chip speaks, and how](#protocols)
 - [Architecture of the RTL and how to run the tests](docs/ARCHITECTURE.md)
@@ -45,6 +45,9 @@ Each protocol below runs as one or more programs in [`programs/`](programs/READM
 | Plain Manchester | Receive | 1.67 Mbit/s with clock recovery (30 cycles a bit) | Firmware | `standard/manch_rx.s`, `advanced/manch_rx.s` | Benches `standard.py`, `manchester.py`; no sigrok decoder |
 | 8-bit parallel, IEEE 1284 timing | Capture | A byte every 28 cycles | Firmware | `extra/parallel.s` | Bench `extra.py`; sigrok `parallel` |
 | PRBS and scrambling (PRBS7, and ITU-T O.150's 2^9 - 1 and 2^15 - 1) | Generator and scrambler; a second unit receives or descrambles | 50 Mbit/s sending, 25 Mbit/s receiving | Shift unit's LFSR | `advanced/lfsr_unit.s` | Bench `unit_small.py`, with a checker of the named recurrences; no sigrok decoder |
+| SWIM (STM8) | Host | Low speed 362 kbit/s and high speed 794 kbit/s, on the target's 8 MHz SWIM clock | Firmware, on an open-drain pin | `advanced/swim.s` | Bench `swim.py`, judged by `swim_check.py`; sigrok `swim` |
+| AVR PDI (ATxmega) | Programmer: the physical layer, the host sending the instructions | 4.17 MHz (half period 6) | Firmware | `advanced/avr_pdi.s` | Bench `avr_pdi.py`, judged by `pdi_check.py`; sigrok `avr_pdi` |
+| NES gamepad | Console, and pad (the pad's CD4021B) | Console: 83 kHz clock, 60 Hz frames; pad: clocks to 2.08 MHz | Firmware | `extra/nes_console.s`, `extra/nes_pad.s` | Bench `nes.py`, judged by `nes_check.py`; sigrok `spi`, `nes_gamepad` |
 
 The other seven programs are not protocols: `standard/crc8.s`, `standard/crc16.s`, `standard/crc32.s` and `advanced/crc_unit.s` compute CRCs, checked against standard libraries and catalogue values; `standard/reflex.s` is a reaction test; `basic/memhog.s` and `standard/memstress.s` load memory beside other programs. The units also decode biphase mark and differential Manchester, which `test_unit_rdiff` checks at the pins; no program uses them yet.
 

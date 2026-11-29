@@ -32,8 +32,9 @@ trace decodes with no errors", and nine of the pool's decoders never report an e
    every cycle:
    - firmware in a real role of the protocol, with a partner model written from the public documents where the role
      has one;
-   - the decoder reads the whole trace without raising an exception (sigrok-cli still exits 0 when a decoder raises,
-     so the script reads its standard error for a Python traceback; a decoder decodes nothing after one);
+   - the decoder reads the whole trace without raising an exception (sigrok-cli still exits 0 when a decoder raises
+     while it decodes, so the script reads its standard error for a Python traceback; a decoder decodes nothing after
+     one);
    - no annotation in the decoder's error or warning classes, and none whose text reports an error or a warning
      (several decoders print those in their ordinary classes);
    - the decoded content (bytes, fields, commands, values) equals what the chip was asked to send, or what the partner
@@ -46,8 +47,9 @@ trace decodes with no errors", and nine of the pool's decoders never report an e
    the firmware sends neither). Nothing else is excused.
 
 Timing is judged only as far as each decoder judges it. We varied the timing of records written from the protocols'
-documents for 12 of the decoders, and each of the 12 decoded some timing outside its documents without a warning;
-[PREDICTIONS.md](PREDICTIONS.md) gives what we measured for each of them.
+documents for 12 of the decoders: 11 decoded some timing outside their documents without a warning, and pjdl lost
+the frame, with no error, at every change we tried. [PREDICTIONS.md](PREDICTIONS.md) gives what we measured for each
+of them.
 
 ## What is in the pool
 
@@ -57,7 +59,7 @@ A decoder is in the pool only if all of these hold. None of them asks whether ou
 2. It's one protocol with framing. sigrok tags tools and bare codes `Util` or `Encoding`, and those are out. So are pin patterns with no framing.
 3. It isn't UART, SPI or I2C, or anything a stock UART, SPI or I2C controller can carry with only a changed word length or bit order and one extra pin. Those are the starting point.
 4. It isn't named in the competition brief: USB, Ethernet, JTAG, SWD, PS/2 and CAN, including members of those families.
-5. Its firmware doesn't exist yet. We wrote firmware for WS2812, 1-Wire (which TI's SDQ matches), MDIO, DMX512, HDMI CEC, LIN, NEC infrared, 8-bit parallel capture, SWIM, AVR PDI and NES gamepad while developing the design, so those wouldn't be a fair test. Testing the shift units before the freeze added firmware for I2S, TDM audio, SD cards in SD mode and XY2-100, so those four left the pool on 2026-11-27, before anyone could know the draw's random value. S/PDIF stays in: only its line code has run, biphase mark with random bits in a pin test, and none of its framing exists.
+5. Its firmware doesn't exist yet. We wrote firmware for WS2812, 1-Wire (which TI's SDQ matches), MDIO, DMX512, HDMI CEC, LIN, NEC infrared, 8-bit parallel capture, SWIM, AVR PDI and NES gamepad while developing the design, so those wouldn't be a fair test; the last three were first written from the instruction set's document alone, and are published as `programs/advanced/swim.s`, `programs/advanced/avr_pdi.s`, `programs/extra/nes_console.s` and `programs/extra/nes_pad.s`. Testing the shift units before the freeze added firmware for I2S, TDM audio, SD cards in SD mode and XY2-100, so those four left the pool on 2026-11-27, before anyone could know the draw's random value. S/PDIF stays in: only its line code has run, biphase mark with random bits in a pin test, and none of its framing exists.
 6. It fits the free pins in at least one real role: 5 inputs, 7 outputs and 8 bidirectional pins. The host link takes the other 4.
 7. Its signals are digital at 3.3 V at the chip's pins. A level shifter, transceiver or demodulator may sit between the chip and a real bus.
 8. Real devices run it at 2 Mbit/s or less, counted in data bits on one line.
