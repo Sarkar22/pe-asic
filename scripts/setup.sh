@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs the tool versions the online checks use, then runs the program checks and the RTL tests.
 #
-#   scripts/setup.sh                     install, then test: about 40 min the first time
+#   scripts/setup.sh                     install, then test: about 55 min the first time
 #   scripts/setup.sh --no-test           install only
 #   scripts/setup.sh --install-iverilog  also install Icarus Verilog 13.0 (Debian, Ubuntu; uses sudo).
 #                                        Gate level needs 13.0; the RTL tests also run on 12.0
@@ -19,8 +19,8 @@
 set -euo pipefail
 unset CDPATH PYTHONPATH # an exported CDPATH redirects cd; pip counts packages on PYTHONPATH as installed
 
-# The versions the online checks use: tt-gds-action tag ttihp27a (commit e7a50f8f), with tools-ref
-# pinned in the workflows to the same tt-support-tools commit
+# The versions the online checks use: tt-gds-action at commit df73a1e7 (the tag ttihp27a since
+# 2026-11-24), with tools-ref pinned in the workflows to the same tt-support-tools commit
 TT_TOOLS_SHA=9d13ff3e3e6202090740110438c6a10c1d62ca0f   # tt-support-tools main, 2026-11-05
 PDK_SHA=89d42ee6d2fd9b50b86a1aada6fee6673c3e6008        # IHP-Open-PDK, the version LibreLane asks ciel for
 LIBRELANE=3.1.0.dev4
@@ -238,9 +238,9 @@ EOF
 echo "written"
 
 if [ "$TEST" = 1 ]; then
-  step "Every program on the simulator (about 30 min)"
+  step "Every program on the simulator (about 45 min)"
   "$VENV/bin/python" programs/check.py
-  step "RTL tests at the pins (about 6 min)"
+  step "RTL tests at the pins (about 7 min)"
   (
     set +u
     . "$TTSETUP/env.sh"
