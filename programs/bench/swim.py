@@ -276,7 +276,7 @@ def scenario(hs=True):
     return s, want
 
 
-def host_agent(r, script, got, saved):
+def host_agent(r, script, got, saved, times=None):
     def gen():
         for a in script:
             if a[0] == 'post':
@@ -287,6 +287,8 @@ def host_agent(r, script, got, saved):
                 b = []
                 yield from r.host.take(MRES, b)
                 (got if a[0] == 'take' else saved).append(b[0][1])
+                if a[0] == 'take' and times is not None:
+                    times.append(b[0][0])           # the cycle of the take, beside its word in got
             elif a[0] == 'wait':
                 yield a[1]
     return gen()
@@ -299,13 +301,14 @@ def case(script=None, want=None, thread=0, align=0, rise=2, hs=True, cycles=3000
     r = Rig(depth=512, devices=[tgt], pullups=1 << SW, rise=rise)
     img = assemble(text or src('swim'), depth=512)
     r.load(img, {thread: 'start'})
-    got, saved = [], []
-    r.board.agent(host_agent(r, script, got, saved))
+    got, saved, times = [], [], []
+    r.board.agent(host_agent(r, script, got, saved, times))
     r.start(align)
     r.run(cycles, stop=r.agents_done)
     r.run(4000)
     rep = swim_check.check(r.wave('io', SW), r.board.trace.pull_low(SW), clk=CLK8, sample=tgt.clk)
-    return dict(r=r, tgt=tgt, got=got, saved=saved, rep=rep, want=want, img=img, done=r.agents_done())
+    return dict(r=r, tgt=tgt, got=got, saved=saved, times=times, rep=rep, want=want, img=img,
+                done=r.agents_done())
 
 
 def judge(x, want=None):
@@ -386,7 +389,10 @@ def main(log):
               reset_cut_only(x['rep']), 'replies %s, transfers %s, checker %s'
               % (['%04X' % v for v in x['got']], x['rep'].transfers, x['rep'].first()))
     x = case(script=s, want=w, hs=False, nack=range(7, 39))
-    nk = sum(1 for f in x['rep'].frames if f[1] == 'host' and f[5] == 0)
+    # the NACKs of the command that fails: those before the host takes the give-up reply, after which it posts the
+    # next command (the target's range would also NACK that one's first frame after fewer than 32 tries)
+    t_out = x['times'][x['got'].index(NACKS)] if NACKS in x['got'] else -1
+    nk = sum(1 for f in x['rep'].frames if f[1] == 'host' and f[5] == 0 and f[0] < t_out)
     log.check('a target that NACKs a command 32 times: the program gives up after %d tries, sent the same each time, '
               'reports it, takes the rest of that command\'s words, and the next command completes' % nk,
               x['got'] == [DONE, DONE, NACKS, DONE] and nk == 32 and x['rep'].ok
