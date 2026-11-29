@@ -88,7 +88,7 @@ lockstep corners    --corners
 
 echo "== every program bench on the RTL"
 BENCHES="eth words basic standard trimmed extra manchester dmx ps2 mdio jtag_chain swd_host i2c_target usb_tx usb_rx usb_dev
-         can bypass usb_enum spi_unit can_unit sd_unit unit_small i2s"    # the longest first
+         can bypass usb_enum spi_unit can_unit sd_unit unit_small i2s nes swim avr_pdi"    # the longest first
 t0=$(date +%s)
 running=0
 for b in $BENCHES; do

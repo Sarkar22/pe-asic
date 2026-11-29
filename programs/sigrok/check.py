@@ -4,8 +4,9 @@
 The benches in programs/bench/ check each program with device models and decoders written alongside the
 firmware, so a misreading shared by both would not show. This script runs the same bench scenarios, records the
 board as a logic analyzer would see it (the 8 uo pins, the 8 ui pins, and the levels of the 8 uio lines, which
-are the wired-AND of the chip's pads, the device models' pulls and the pull-ups), writes each run as a VCD file,
-decodes it with sigrok-cli, and compares the decoded payload with what the scenario's stimulus says it must be:
+are the wired-AND of the chip's pads, the device models' pulls and the pull-ups), writes each run as a VCD file
+(or, for a decoder that needs the sample rate when the session starts, as a sigrok session file), decodes it with
+sigrok-cli, and compares the decoded payload with what the scenario's stimulus says it must be:
 the bytes the host posted, the replies a device model was given, the target's memory. The bench's own decoder
 is run on the same record as a cross-check, and any disagreement is reported. Error annotations of sigrok's
 decoders (framing, parity, NACK, CRC, stuffing, PID and timing warnings) fail a good run.
@@ -163,6 +164,34 @@ def write_vcd(path, chip, lo=0, hi=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, 'w') as fh:
         fh.write('\n'.join(out) + '\n')
+    return path
+
+
+def write_sr(path, chip, lo=0, hi=None):
+    """The same record as write_vcd, as a sigrok session file (a zip: version 2, metadata, one logic chunk of 3 bytes
+    a sample in NAMES order), for a decoder that reads its sample rate when the session starts: sigrok-cli 0.7.2 knows
+    the sample rate of a session file then, and that of a VCD file only later."""
+    import zipfile
+    hi = chip.c if hi is None else hi
+    out = bytearray()
+    t_prev, lv = lo, 0
+    for t, v in zip(chip.rec_t, chip.rec_v):
+        if t >= hi:
+            break
+        if t <= lo:
+            lv = board_levels(v)
+            continue
+        out += lv.to_bytes(3, 'little') * (TICKS * (t - t_prev))
+        t_prev, lv = t, board_levels(v)
+    out += lv.to_bytes(3, 'little') * (TICKS * (hi - t_prev))
+    meta = ['[global]', 'sigrok version=0.5.2', '', '[device 1]', 'capturefile=logic-1',
+            'total probes=%d' % len(NAMES), 'samplerate=%d MHz' % (CLK * TICKS // 1000000), 'total analog=0']
+    meta += ['probe%d=%s' % (i + 1, n) for i, n in enumerate(NAMES)] + ['unitsize=3', '']
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('version', '2')
+        z.writestr('metadata', '\n'.join(meta))
+        z.writestr('logic-1-1', bytes(out))
     return path
 
 
@@ -336,12 +365,13 @@ class Runner:
         ctx.sim_chips = sim_chips
         return ctx
 
-    def vcd(self, ctx, name, chip=None, lo=0, hi=None, sim_side=False):
+    def vcd(self, ctx, name, chip=None, lo=0, hi=None, sim_side=False, fmt='vcd'):
+        """Writes the record of chip, cycles lo to hi, as a VCD file, or with fmt 'sr' as a sigrok session file."""
         chip = chip or ctx.chip
         safe = re.sub(r'[^A-Za-z0-9_.-]+', '_', name)
-        path = os.path.join(self.work, 'rtl' if self.rtl and not sim_side else 'sim', safe + '.vcd')
+        path = os.path.join(self.work, 'rtl' if self.rtl and not sim_side else 'sim', safe + '.' + fmt)
         self.n_vcd += 1
-        return write_vcd(path, chip, lo, hi)
+        return (write_sr if fmt == 'sr' else write_vcd)(path, chip, lo, hi)
 
 
 def first_difference(a, b):

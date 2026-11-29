@@ -62,7 +62,7 @@ class Batch:
         return got, errs, ok, detail.strip(), reason
 
     def sigrok(self, ctx, stack, extract, want, bench=NOBENCH, chip=None, tag='', lo=0, hi=None, known=None,
-               prog=None):
+               prog=None, fmt='vcd'):
         """Decodes one record with one decoder stack. want is the expected payload, or a function of (payload,
         errors) giving (ok, detail) for runs where the stimulus plants a fault that sigrok must see. known, for a
         documented difference between sigrok and the protocol document, is a function of (payload, errors) that
@@ -71,7 +71,7 @@ class Batch:
         progs = ((prog,) if isinstance(prog, str) else tuple(prog)) if prog else LOG.progs
         name = ctx.name + (('_' + tag) if tag else '')
         chip = chip or ctx.chip
-        vcd = self.runner.vcd(ctx, name, chip, lo, hi)
+        vcd = self.runner.vcd(ctx, name, chip, lo, hi, fmt=fmt)
         d = decode(vcd, stack)
         got, errs, ok, detail, reason = self.judge(d, extract, want, known)
         if reason:
@@ -88,7 +88,7 @@ class Batch:
                 if sc is None:
                     LOG.outcome('sim', False, progs)
                 else:
-                    ds = decode(self.runner.vcd(ctx, name, sc, lo, hi, sim_side=True), stack)
+                    ds = decode(self.runner.vcd(ctx, name, sc, lo, hi, sim_side=True, fmt=fmt), stack)
                     _, _, ok_s, det_s, why = self.judge(ds, extract, want, known)
                     ok_s = ok_s or bool(why)
                     LOG.outcome('sim', ok_s, progs)
@@ -3233,6 +3233,251 @@ def rig_uart_decode(w, baud):
     return rig.uart_decode(w, baud)
 
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# SWIM, AVR PDI and the NES gamepad: bench/swim.py, bench/avr_pdi.py, bench/nes.py
+
+def swim_stack(line):
+    return [('swim', {'swim': line}, {})]
+
+
+def swim_events(d):
+    """Tokens in the order sigrok prints them: SYNC and ENTRY, the commands, N:nn, @aaaaaa, W:dd and R:dd for data
+    the target took and sent, NACK; unknown commands are errors."""
+    out, errs = [], []
+    names = {'system reset': 'SRST', 'read on-the-fly': 'ROTF', 'write on-the-fly': 'WOTF'}
+    for a in d.of('swim'):
+        if a.cls == 'enterseq':
+            out.append('ENTRY' if a.text.startswith('enter') else 'SYNC')
+        elif a.cls == 'cmd':
+            out.append(names.get(a.text, a.text))
+        elif a.cls == 'cmd-unknown':
+            errs.append('unknown command at %d' % a.cycle)
+        elif a.cls == 'bytes':
+            out.append('N:' + a.text.split()[-1][2:])
+        elif a.cls == 'address':
+            out.append('@' + a.text.split()[-1][2:])
+        elif a.cls in ('data-write', 'data-read'):
+            out.append(('W:' if a.cls == 'data-write' else 'R:') + a.text[2:])
+        elif a.cls == 'nack':
+            out.append('NACK')
+    return out, errs
+
+
+def swim_tokens(script, transfers):
+    """What sigrok must print, from the host script and the transfers its stimulus asks for: an entry is the host's
+    16 us low (which the decoder also takes for a synchronization frame), the sequence and the target's
+    synchronization frame; a communication reset is the host's low and the target's synchronization frame."""
+    import swim as S
+    tr = list(transfers)
+    out = []
+    posts = [a[1] if a[0] == 'post' else None for a in script if a[0] in ('post', 'echo')]
+    k = 0
+    while k < len(posts):
+        op, arg = (posts[k] or 0) >> 8, (posts[k] or 0) & 255
+        k += 1 + (2 + arg if op == S.OP_WOTF else 2 if op == S.OP_ROTF else 0)
+        if op == S.OP_ENTRY:
+            out += ['SYNC', 'ENTRY', 'SYNC']
+        elif op == S.OP_RESET:
+            out += ['SYNC', 'SYNC']
+        elif op == S.OP_SRST:
+            out.append(tr.pop(0)[0])
+        elif op in (S.OP_WOTF, S.OP_ROTF):
+            kind, addr, data = tr.pop(0)
+            out += ['WOTF' if kind == 'W' else 'ROTF', 'N:%02x' % len(data), '@%06x' % addr]
+            out += ['%s:%02x' % (kind, b) for b in data]
+    return out
+
+
+def bench_swim(rep):
+    out = []
+    for t in rep.transfers:
+        if t[0] == 'SRST':
+            out.append('SRST')
+            continue
+        out += ['WOTF' if t[0] == 'W' else 'ROTF', 'N:%02x' % len(t[2]), '@%06x' % t[1]]
+        out += ['%s:%02x' % (t[0], b) for b in t[2]]
+    return out
+
+
+def swim_run(**kw):
+    import swim
+    x = swim.case(**kw)
+    return x['rep']
+
+
+def g_swim(runner, log):
+    import swim as S
+    log.group('advanced/swim.s', title='SWIM host: SWIM io0 in OD, bench/swim.py case; sigrok session files, below')
+    st = swim_stack('uio0')
+    script, want = S.scenario()
+    toks = swim_tokens(script, want)
+    proto = lambda xs: [x for x in xs if x not in ('SYNC', 'ENTRY', 'NACK')]
+    b = Batch(runner, 'entry, SWIM_CSR, 6 bytes at low speed and 4 at high, written, read and written back, '
+              'communication reset, SRST: threads 0 to 3, rise 0 and 6 cycles, target clock -4% and +4%', 'tokens')
+    for name, kw in (('t0', {}), ('t1', dict(thread=1, align=1)), ('t2', dict(thread=2, align=3)),
+                     ('t3', dict(thread=3, align=2)), ('rise0', dict(rise=0)), ('rise6', dict(rise=6)),
+                     ('clkm4', dict(clk=S.CLK8 * 0.96, phase=2.5)), ('clkp4', dict(clk=S.CLK8 * 1.04))):
+        ctx = b.run('swim_' + name, swim_run, **kw)
+        got, errs, d = b.sigrok(ctx, st, swim_events, toks, fmt='sr')
+        b.cross(ctx.name, bench_swim(ctx.value), proto(got))
+    b.close()
+    b = Batch(runner, 'the target NACKs 6 host frames; 3 target bytes first sent with wrong parity, NACKed by the '
+              'program', 'tokens')
+    for name, kw, n in (('nack6', dict(nack=(1, 2, 5, 9, 14, 30)), 6), ('parity3', dict(corrupt=(1, 4, 9)), 3)):
+        ctx = b.run('swim_' + name, swim_run, **kw)
+
+        def want(got, errs, n=n):
+            ok = [x for x in got if x != 'NACK'] == toks and got.count('NACK') == n and not errs
+            return ok, '' if ok else 'decoded %s with %d NACKs, wanted %d' % (short(got), got.count('NACK'), n)
+        b.sigrok(ctx, st, swim_events, want, fmt='sr')
+    b.close()
+
+
+def pdi_stack(clk, data):
+    return [('avr_pdi', {'reset': clk, 'data': data}, {})]
+
+
+def pdi_events(d):
+    """The commands sigrok's avr_pdi prints, and its parity and stop bit errors with their cycles as errors."""
+    out = [a.text for a in d.of('avr_pdi', 'cmd-data')]
+    errs = ['%s at %d' % (a.cls, a.cycle) for a in d.of('avr_pdi', 'parity-err', 'stop-err')]
+    return out, errs
+
+
+def pdi_texts(data=None):
+    """bench/avr_pdi.py's scenario as avr_pdi prints it: the instructions the host posted, with the PDI model's
+    answers, which the stimulus fixes (CTRL as written, STATUS.NVMEN after the key, the bytes stored)."""
+    import avr_pdi as P
+    data = data or P.D
+    dd = ' '.join('0x%02x' % v for v in data)
+    return ['LDCS ctrl 0x00', 'STCS ctrl 0x06', 'LDCS ctrl 0x06', 'KEY 0x1289ab45cdd888ff', 'LDCS status 0x02',
+            'STS 0x80a1c4 0x5d', 'LDS 0x80a1c4 0x5d', 'ST ptr 0x802310', 'REPEAT 0x%02x' % (len(data) - 1),
+            'ST *(ptr++) ' + dd, 'ST ptr 0x802310', 'REPEAT 0x%02x' % (len(data) - 1), 'LD *(ptr++) ' + dd,
+            'ST ptr 0x80f0e7', 'LD ptr 0xf0e7', 'REPEAT 0x%02x' % (len(data) - 1), 'ST *(ptr++) ' + dd,
+            'STCS ctrl 0x05', 'LDCS ctrl 0x05']
+
+
+def pdi_run(**kw):
+    import avr_pdi
+    x = avr_pdi.case(**kw)
+    return x
+
+
+def g_avr_pdi(runner, log):
+    import avr_pdi as P
+    log.group('advanced/avr_pdi.s', title='AVR PDI programmer: PDI_CLK uo1, PDI_DATA io0, bench/avr_pdi.py case')
+    st = pdi_stack('uo1', 'uio0')
+    want = pdi_texts()
+    b = Batch(runner, 'enable, LDCS, STCS, KEY, STS, LDS, ST ptr, REPEAT, ST and LD *(ptr++), LD ptr: threads 0 to 3, '
+              'the PDI\'s data 0, 3 and 5 cycles after the falling edge', 'commands')
+    for name, kw in (('t0', {}), ('t1', dict(thread=1, align=3)), ('t2', dict(thread=2, align=0)),
+                     ('t3', dict(thread=3, align=1)), ('tco0', dict(tco=0)), ('tco5', dict(tco=5))):
+        ctx = b.run('pdi_' + name, pdi_run, **kw)
+        b.sigrok(ctx, st, pdi_events, want)
+    b.close()
+    b = Batch(runner, 'LD frames 2 and 4 from the PDI with a wrong parity bit, or stop bit 1 low: the errors in '
+              'their places; the commands before them as sent', 'commands')
+    for kind, cls in (('parity', 'parity-err'), ('stop1', 'stop-err')):
+        ctx = b.run('pdi_bad_' + kind, pdi_run, corrupt={9: kind, 11: kind})
+        frames = [f for f in ctx.value['rep'].frames if f[0] == 'pdi']
+        ck = ctx.value['r'].wave('uo', 1)
+        rises = [t for t, v in ck.edges() if v == 1]
+        falls = [t for t, v in ck.edges() if v == 0]
+        slot = 9 if kind == 'parity' else 10        # the bit after the start bit that carries the fault
+        bad_at = []
+        for f in (frames[8], frames[10]):          # LD's frames 2 and 4, counting the PDI's frames from 1
+            r = rises[rises.index(f[1]) + slot]
+            bad_at.append((max(x for x in falls if x < r), r))
+
+        def judge(got, errs, cls=cls, bad_at=bad_at):
+            at = [int(e.split()[-1]) for e in errs if e.startswith(cls)]
+            here = len(at) == 2 and all(a <= t <= b for t, (a, b) in zip(at, bad_at))
+            ok = here and len(errs) == 2 and got[:12] == want[:12]
+            return ok, '' if ok else 'errors %s, wanted in the bit slots %s; commands %s' % (errs, bad_at,
+                                                                                            short(got))
+        b.sigrok(ctx, st, pdi_events, judge)
+    b.close()
+    # avr_pdi stops at a BREAK (see the README), so this run is decoded in two windows: up to the first BREAK, and
+    # from the end of the second
+    b = Batch(runner, 'two BREAKs in place of the reads of an LDS, then an LDCS: decoded before and after them',
+              'commands')
+    s = [('post', P.OP_EN << 8)] + P.tx(0xC2, 0x07) + P.tx(0x08, *P.a3(0x80A1C4)) + \
+        [('post', (P.OP_BRK << 8) | 12), ('post', (P.OP_BRK << 8) | 12)] + P.tx(0x82) + P.rx(1) + \
+        [('post', (P.OP_IDLE << 8) | 20)]
+    ctx = b.run('pdi_breaks', pdi_run, script=s, want=None)
+    brk = [f[1] for f in ctx.value['rep'].frames if f[0] == 'prog' and f[2] is None]
+    rises = [t for t, v in ctx.value['r'].wave('uo', 1).edges() if v == 1]
+    after = rises[rises.index(brk[-1]) + 14]        # past the second BREAK's 12 low bits and the first high one
+    b.sigrok(ctx, st, pdi_events, ['STCS ctrl 0x07'], tag='before', hi=brk[0] - 8)
+    b.sigrok(ctx, st, pdi_events, ['LDCS ctrl 0x07'], tag='after', lo=after)
+    b.close()
+
+
+def nes_stack(clk, data, latch):
+    """spi with the latch as an active-low chip select, so each frame starts a word; mode 2, most significant bit
+    first, so the first bit read, A, is the word's bit 7, as nes_gamepad reads it."""
+    return [('spi', {'clk': clk, 'miso': data, 'cs': latch}, {'cpol': 1, 'cpha': 0, 'cs_polarity': 'active-low'}),
+            ('nes_gamepad', {}, {})]
+
+
+NES_BITS = ('A', 'B', 'Select', 'Start', 'North', 'South', 'West', 'East')
+
+
+def nes_frames(d):
+    """Each frame nes_gamepad reports, as the wire byte with A in bit 0 and a pressed button 0: its button names
+    (North for Up and so on), 0xFF for its no-press line, 0x00 for its "not connected" line (see the README)."""
+    out = []
+    for a in d.of('nes_gamepad'):
+        if a.cls == 'no-press':
+            out.append(0xFF)
+        elif a.cls == 'not-connected':
+            out.append(0x00)
+        elif a.cls == 'button':
+            v = 0xFF
+            for name in a.text.split(' + '):
+                v &= ~(1 << NES_BITS.index(name))
+            out.append(v)
+    return out, []
+
+
+def nes_console_run(**kw):
+    import nes
+    return nes.console_case(**kw)
+
+
+def nes_pad_run(prof, **kw):
+    import nes
+    return nes.pad_case(prof, **kw)
+
+
+def g_nes(runner, log):
+    import nes as N
+    log.group('extra/nes_console.s', title='NES console: latch uo1, clock uo2, data ui3, bench/nes.py console_case')
+    st = nes_stack('uo2', 'ui3', 'uo1')
+    b = Batch(runner, '60 Hz frames: 3 on thread 0 with tPD 320 ns, 2 on threads 1 to 3, the pad\'s data 0 cycles after '
+              'each rising edge', 'frames')
+    for name, kw in (('t0', dict(frames=3)), ('t1', dict(thread=1, align=2, frames=2)),
+                     ('t2', dict(thread=2, align=1, frames=2)), ('t3', dict(thread=3, align=0, frames=2)),
+                     ('tpd0', dict(frames=2, tpd=0))):
+        ctx = b.run('nes_console_' + name, nes_console_run, **kw)
+        n = len(ctx.value['reads'])
+        b.sigrok(ctx, st, nes_frames, [N.BUTTONS[k % len(N.BUTTONS)] for k in range(n)], bench=ctx.value['reads'])
+    b.close()
+    log.group('extra/nes_pad.s', title='NES pad: latch ui3, clock ui4, data uo1, bench/nes.py pad_case')
+    st = nes_stack('ui4', 'uo1', 'ui3')
+    b = Batch(runner, 'the quoted, measured and minimum-width consoles, the measured one on threads 1 to 3, half '
+              'periods of 12 cycles, a second latch in each frame', 'frames')
+    for name, prof, kw in (('quoted', N.QUOTED, {}), ('measured', N.MEASURED, {}), ('minimum', N.MINIMUM, {}),
+                           ('t1', N.MEASURED, dict(thread=1, align=3, nframes=3)),
+                           ('t2', N.MEASURED, dict(thread=2, align=2, nframes=3)),
+                           ('t3', N.MEASURED, dict(thread=3, align=1, nframes=3)),
+                           ('h12', dict(latch=24, wait=12, low=12, high=12, period=20833), dict(nframes=3)),
+                           ('relatch', N.MEASURED, dict(relatch=3, nframes=3))):
+        ctx = b.run('nes_pad_' + name, nes_pad_run, prof, **kw)
+        b.sigrok(ctx, st, nes_frames, ctx.value['want'], bench=ctx.value['reads'])
+    b.close()
+
 GROUPS = [
     ('basic_uart', g_basic_uart),
     ('basic_spi', g_basic_spi),
@@ -3261,6 +3506,9 @@ GROUPS = [
     ('uart_par_unit', g_uart_par_unit),
     ('ws2812_unit', g_ws2812_unit),
     ('i2s', g_i2s),
+    ('swim', g_swim),
+    ('avr_pdi', g_avr_pdi),
+    ('nes', g_nes),
     ('basic_images', g_basic_images),
     ('teeth', g_teeth),
 ]
