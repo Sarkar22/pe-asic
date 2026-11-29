@@ -57,7 +57,7 @@ The other seven programs are not protocols: `standard/crc8.s`, `standard/crc16.s
 
 ## Tests
 
-`cd test && make` runs the 54 cocotb tests at the pins under Icarus, five of them with the demo board's host library (`host/`) driving the link. It needs cocotb 2.0.1. `make GATES=yes` runs them on a netlist in `test/gate_level_netlist.v`, with the RTL core beside it for a pin-by-pin compare. [test/README.md](test/README.md) has the details. `python3 host/test_host.py` runs the host library's own tests in CPython.
+`cd test && make` runs the cocotb tests at the pins under Icarus: 55 tests, of which 54 run at RTL (the compare of a netlist with the RTL runs only at gate level), five of them with the demo board's host library (`host/`) driving the link. It needs cocotb 2.0.1. `make GATES=yes` runs them on a netlist in `test/gate_level_netlist.v`, with the RTL core beside it for a pin-by-pin compare. [test/README.md](test/README.md) has the details. `python3 host/test_host.py` runs the host library's own tests in CPython.
 
 ## What is Tiny Tapeout?
 

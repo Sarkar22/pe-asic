@@ -26,7 +26,7 @@ The build of the current RTL, from a local build with the TT flow and `src/confi
 | Route DRC, KLayout DRC, LVS, antenna, power grid | 0, 0, 0, 0, 0 |
 | SRAM power columns, `tools/check_macro_power.py` on this build's GDS | all 56 on the right supply net, 0 bad |
 | Power | 15.4 mW, typical corner |
-| Online run time | 2 h 38 min for the build, then 52 min for the gate-level job (gds run 45971600207); 3 h 44 min and 52 min in gds run 45941778685 |
+| Online run time | 2 h 59 min for the build, then 49 min for the gate-level job (gds run 46302192600, `d4b5b05`); 2 h 39 min and 43 min in gds run 46150124361 (`c339fe9`) |
 
 The flow stops the build on a setup, hold, max-slew or max-capacitance violation in any of the three corners. Every slack above is after the margins its timing check adds: 0.25 ns of clock uncertainty, and each path's early and late delays derated by 5% (`CLOCK_UNCERTAINTY_CONSTRAINT` and `TIME_DERATING_CONSTRAINT`, as the PDK's LibreLane settings give them). It also reports 276 max-fanout warnings against the library's limit of 8; all of them are clock-tree leaf buffers that drive 10 to 19 clock pins ([DECISIONS.md](DECISIONS.md), 2026-11-07). The settings that got here, and why each is needed, are in `src/config.json` and in [DECISIONS.md](DECISIONS.md), 2026-11-11 and 2026-11-23.
 

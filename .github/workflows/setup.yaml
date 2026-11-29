@@ -12,7 +12,7 @@ on:
 jobs:
   setup:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240 # the program checks alone took 1 h 59 min on the runner for d4b5b05
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
