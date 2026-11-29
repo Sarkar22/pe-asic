@@ -8,11 +8,46 @@ The chip has to learn new protocols after fabrication. We test that on protocols
 2. **The hardware freezes.** We push the tag `hw-freeze` with a GitHub Release, planned for 2026-12-06.
 3. **A public random value makes the draw.** [drand](https://drand.love) quicknet round 34619812 comes out at 2026-12-07 17:00:00 UTC, and nobody can know it before then. `draw.py` turns it into 3 protocols.
 4. **Firmware comes last.** The 3 protocols get firmware with the hardware frozen. Authors work from the public documents only and log their hours. A bug fix to the RTL after the freeze goes in its own pull request and is listed with the results.
-5. **Every result is published,** including "can't be done, because ...".
+5. **Every result is published,** including "can't be done, because ...", next to what [PREDICTIONS.md](PREDICTIONS.md) expected for it.
 
-A protocol passes when firmware takes a real role in it and the pin trace decodes with no errors in that protocol's sigrok decoder, in simulation and on the frozen RTL.
+A protocol passes when firmware takes a real role in it and its pin trace passes that protocol's sigrok decoder, in simulation and on the frozen RTL, by the rules in [How a result is judged](#how-a-result-is-judged). [PREDICTIONS.md](PREDICTIONS.md) gives what we expect for each of the 21, written before the draw.
 
 If the freeze slips, we'll commit a later round before this one comes out, so the tag always comes first.
+
+## How a result is judged
+
+We fixed these rules on 2026-11-29, before anyone can know the draw. Until then the rule was one sentence, "the pin
+trace decodes with no errors", and nine of the pool's decoders never report an error, so it couldn't judge them alone.
+
+1. **The decoder** is the protocol's decoder in libsigrokdecode's tree at commit `71f4514`, the pool's own, run by
+   sigrok-cli 0.7.2 with `SIGROKDECODE_DIR` set to that tree's `decoders` folder; libsigrokdecode searches that folder
+   ahead of its installed decoders. Four of the pool's decoders (pjdl, sae_j1850_vpw, sle44xx and ir_sirc) aren't in
+   libsigrokdecode 0.5.3, the version `programs/sigrok/` uses.
+2. **The trace** is the chip's pins as `programs/sigrok/` records them: a VCD with a 10 ns timescale and two ticks a
+   cycle, which sigrok samples at 100 MHz. One decoder reads it downsampled. sda2506's decoder takes each read bit
+   `int(2.5e6 / samplerate)` samples after the clock falls, which is 0 samples at 100 MHz, before any real EEPROM has
+   moved its data. A public capture of a radio reading that EEPROM decodes right at its own 500 kHz, and wrong, with no
+   error, when its edges are written out at 100 MHz. So sda2506 is decoded with `-I vcd:downsample=200`, at 500 kHz.
+3. **A pass** needs all of these, in simulation (`sim/sim.py`) and on the frozen RTL, with the two pin records equal on
+   every cycle:
+   - firmware in a real role of the protocol, with a partner model written from the public documents where the role
+     has one;
+   - the decoder reads the whole trace without raising an exception (sigrok-cli still exits 0 when a decoder raises,
+     so the script reads its standard error for a Python traceback; a decoder decodes nothing after one);
+   - no annotation in the decoder's error or warning classes, and none whose text reports an error or a warning
+     (several decoders print those in their ordinary classes);
+   - the decoded content (bytes, fields, commands, values) equals what the chip was asked to send, or what the partner
+     sent when the chip receives, as a script written before the run computes it from the protocol's documents,
+     checksums and parities included, and compares them. Several decoders check no checksum or parity, so the
+     script never takes these from the chip's own output.
+4. **The conditions** each protocol may rely on are in [PREDICTIONS.md](PREDICTIONS.md#conditions): decoder options
+   such as which pin and which polarity, a quiet lead at the start of the trace, how long the trace runs on, and legal
+   traffic the decoder fails on (qi's decoder, for one, raises an exception on the optional packets 0x06 and 0x81, so
+   the firmware sends neither). Nothing else is excused.
+
+Timing is judged only as far as each decoder judges it. We varied the timing of records written from the protocols'
+documents for 12 of the decoders, and each of the 12 decoded some timing outside its documents without a warning;
+[PREDICTIONS.md](PREDICTIONS.md) gives what we measured for each of them.
 
 ## What is in the pool
 
