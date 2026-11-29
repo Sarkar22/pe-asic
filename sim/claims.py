@@ -1717,7 +1717,7 @@ def chk_world(log):
     table = {r.mn for r in ROWS if r.w == 'y'}
     pin = {r.mn for r in ROWS if r.w == 'pin'}
     log.check('3.6 prose list of world instructions equals the W column', prose == table and
-              pin == {'shl8', 'shl16', 'shr8', 'shr16'}, str((prose ^ table, pin)))
+              pin == {'shl8', 'shl16', 'shr8', 'shr16'}, str((sorted(prose ^ table), sorted(pin))))
 
 
 def chk_halfcycle_text(log):

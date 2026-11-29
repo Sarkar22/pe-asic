@@ -540,7 +540,7 @@ def rk3_image(rng, cycles, fcs=False):
     for tid in range(4):
         starts.append((tid, len(words)))
         rper = rng.choice((2, 2, 3, 4, 5, 5, 5, 6, 8, 11, 15, 0, 1, 16, 23))
-        rfrac = rng.choice((0, 0, 128, 64, rng.getrandbits(8)))
+        rfrac = rng.choice((0, 0, 128, 64, 255, rng.getrandbits(8)))
         p = 512 if rper < 2 else (0xF00 | rfrac) if rper > 15 else (rper << 8) | rfrac
         if fcs and tid < 2 and rng.random() < 0.8:      # an 802.3 receiver, as eth_arp.s sets its receive half up
             cfg(4, 3 | 1 << 5 | 1 << 6 | tid << 8)       # RKIND 3, HUNT for a rising edge
