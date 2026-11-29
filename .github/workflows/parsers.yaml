@@ -1,0 +1,28 @@
+name: parsers
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  parsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Setup python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      # dpkt, usb-protocol, construct and crccheck, pinned by version and by PyPI's sha256 of each wheel
+      - name: Install the parsers
+        run: |
+          python3 -m pip install --require-hashes --no-deps --only-binary :all: -r programs/parsers/requirements.txt
+
+      # The simulator only: the RTL run needs the Verilator models of verif/
+      - name: Read the 10BASE-T and USB traffic with outside parsers
+        run: python3 programs/parsers/check.py
