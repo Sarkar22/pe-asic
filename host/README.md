@@ -52,6 +52,9 @@ After that, `board.py` drives only the clock, CS, SCK and MOSI (`rst_n` is an in
 input until you set it up yourself with `machine.Pin`. Don't change the SDK's mode afterwards: that makes the clock
 pin an input again.
 
+Selecting another project on the chip powers this one down, and it loses its program. To come back to it, run
+`board.setup()` again, which selects and resets it, then load the program again.
+
 Each transaction is CS low, `SPI.write_readinto`, a wait until SPI0 is idle, CS high, and 1 µs with CS high. The wait
 is there because `write_readinto` can return as soon as the last byte has arrived, while SCK may still be high, and
 CS must not move while SCK is high (ISA section 10, item 4). CS rises even if `write_readinto` raises, so the next
@@ -163,7 +166,8 @@ The end line comes last, so a file cut short in copying is refused, and so is on
   chip's clock. `machine.UART(0)` with its default pins takes GPIO16 and GPIO17.
 - A later `machine.freq()` with one argument moves the SPI clock back to 48 MHz and restarts the PLL that the chip's
   clock comes from.
-- On board revision 3.2, `uo3` (MISO) also drives segment D of the 7-segment display, through a solder jumper and 510 Ω.
+- On board revision 3.2, every `uo` pin also drives one LED of the 7-segment display, a segment or the decimal point,
+  through a solder jumper and 510 Ω; `uo3` (MISO) drives segment D. Opening a pin's jumper takes that load off it.
 - The SDK leaves every project pin an input with the RP2350's pull-down on. On RP2350 stepping A2, erratum
   RP2350-E9 can hold such an input near 2.2 V (datasheet appendix D; stepping A3 fixes it). For a net that an
   outside part drives, `board.setup(..., release_pins=(gpio, ...))` turns that pin's input buffer and pulls off. The

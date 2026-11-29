@@ -8,7 +8,7 @@ them on the simulator in [`sim/`](../sim). Python 3, standard library only.
 From the repository root:
 
 ```
-python3 programs/check.py            # every bench: about 30 minutes on one core
+python3 programs/check.py            # every bench: about 45 minutes on one core
 python3 programs/check.py can usb    # only the benches whose names contain one of the words
 ```
 
@@ -80,6 +80,11 @@ next one sooner than unjab after a cut. It was written from those clauses before
 functions. `eth.py` holds its partner cases (`link_line`, and `probe_line` for a station's stated values), and
 `eth_link_check_test.py`, its self-test against a reference station that shares no code with it, counts for
 `bench/eth_link_check.py`.
+
+[`parsers/`](parsers/README.md) reads the traffic of `advanced/eth_arp.s`, `advanced/eth_hd.s` and
+`advanced/usb_enum.s` in scenarios of their benches again, with libraries that other people wrote: dpkt for every Ethernet, ARP, IPv4 and ICMP
+frame, usb-protocol and crccheck for every USB packet, request and descriptor. Its teeth are misreadings that a
+program and its checker share, which the benches pass and it catches.
 
 ## Layout
 

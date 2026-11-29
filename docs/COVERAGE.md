@@ -1,10 +1,11 @@
 # Coverage
 
-Updated 2026-11-27: a note on the SD and CAN benches (section 2.4), and the earlier list of planted bugs run again
-in full on this RTL (section 2.5). Before that, 2026-11-23: RKIND 3's decoder with
-its structural rule and keep test, and a reception of RKIND 3 that keeps the *p*, RGAIN and RACQ it started with
-(5.9.6); timed samples' RESYNC with RACQ (5.9.6); SMODE 2's end at the violating bit (5.9.7); and 2026-11-21: the
-half cycles (THALF, RKIND 3, REOP's byte end) and the Manchester byte end.
+Updated 2026-11-29: every run of section 2.4 and every program bench run again, on this RTL with the programs and
+benches of `c339fe9` (sections 1, 2.2, 2.4, 3, 4 and 5). Before that, 2026-11-27: a note on the SD and CAN benches
+(section 2.4), and the earlier list of planted bugs run again in full on this RTL (section 2.5); 2026-11-23: RKIND
+3's decoder with its structural rule and keep test, and a reception of RKIND 3 that keeps the *p*, RGAIN and RACQ it
+started with (5.9.6); timed samples' RESYNC with RACQ (5.9.6); SMODE 2's end at the violating bit (5.9.7); and
+2026-11-21: the half cycles (THALF, RKIND 3, REOP's byte end) and the Manchester byte end.
 
 Three measures of how much of the chip the tests reach, all from one set of runs:
 
@@ -21,7 +22,7 @@ Three measures of how much of the chip the tests reach, all from one set of runs
 |---|---|---|
 | The Verilator models (Verilator 5 and a C++ compiler) | `make -C verif JOBS=8` | |
 | One lockstep run, on those models | `python3 verif/lockstep.py --gen chips --images 200` | 10 s with its default of 8 jobs |
-| Everything in this page: coverage models, every run of section 2.4, the program benches on the RTL, the reports | `verif/coverage.sh [OUT]` | About 2 hours with 3 threads: 115 min on 2026-11-23, 65 of them in the 10BASE-T bench, with the `fcs` and `can` images (on 2026-11-11, 20 min with 8 threads; on 2026-11-21, 66 min with 3 threads and 24 benches, then 91 with the `rk3` images) |
+| Everything in this page: coverage models, every run of section 2.4, the program benches on the RTL, the reports | `verif/coverage.sh [OUT]` | On 2026-11-29, with 4 threads: 36 min for the lockstep runs; of the benches, the 10BASE-T bench took 64 min and the half-duplex node's 99, each alone, and the others under 20 min each. `coverage.sh` runs those two one after the other, in its word `eth`, so its bench step takes at least 163 min. `vlcov.py` frees a bench's chips only when none of them is left alive, so a bench's memory grows with the chips it makes: the 10BASE-T bench alone needs about 17 GiB, and 4 benches at once ran out of memory under a limit of 24 GiB (section 2.4). Before: on 2026-11-11, 20 min with 8 threads; on 2026-11-21, 66 min with 3 threads and 24 benches, then 91 with the `rk3` images; on 2026-11-23, 115 min with 3 threads |
 | The proof of section 3.3, with SymbiYosys and bitwuzla as in `formal/` | `sby -f tx_rl.sby prove` and `cover`, in `verif/unreachable/` | seconds |
 
 `verif/coverage.sh` writes `OUT/code.md` and `OUT/code_uncovered.txt` (code coverage per module, and every point
@@ -78,9 +79,9 @@ Both chips get the same memory, the same pad inputs every cycle and the same hos
 | `wide` | As `prog`, but every slot is written, each field drawn over its whole range (5.9.3): every CRC width, CINIT, CXOR, CMODE, SMODE and SN, TPER and RPER up to 65535, TFRAC, TAIL, every decoder and option. Pins are any of io0 to io7 in IN, PP or OD, uo pins and bypass lanes. One image in four is reset in mid-run (section 8): `rst_n` goes low for 4 edges on the RTL and is released through its synchroniser, and `sim/sim.py` starts again as a new chip with the RTL's memory, which has no reset |
 | `directed` | Programs in the assembly language of 6.6 for corners chance doesn't reach, one per seed, with no random host traffic: RXIC saturating at 65535 and starting again at an edge (5.9.6); TPER 65535 with a TFRAC carry (5.9.5), stopped by an ABORT in the very cycle that writes the 65,536-cycle symbol, then started again; and CTX moved in the middle of a CRC append (section 10, defined 17) |
 | `half` | Half cycles (3.1): even seeds a directed image, a THALF Manchester sender on io0 and io1 looped back into an RKIND 3 receiver at its bit time or near it, and an NRZ sender whose tail is an SE0 into timed samples with REOP (the byte end of 5.9.7), with host traffic in one gap of 33; odd seeds random unit images with slot values biased to THALF, fractions, RKIND 3, short RPER and REOP. Every input has its own level at the falling edge, and a looped-back `uio` pad gives the falling-edge sample its first-half level and the rising-edge sample its second-half level (3.1). The other generators give one level per cycle, but `rk3`, `fcs` and `can` |
-| `rk3` | All four receive halves on RKIND 3 (5.9.6), at both edges of every cycle: each thread hunts on its own pin, `ui4` to `ui7`, for IEEE 802.3 Manchester frames at its decoder's bit time or 0.2% or 2% off it, with its own RPER (0 to 23, so both of RKIND 3's clamps), RFRAC, RGAIN, RACQ, RINV, RDIFF, RMSB, sync pattern, RCNT, REND, CRC, stuffing and REOP (in 7 receptions of 10), and takes words in a loop. Each frame has its own jitter, none, random, section 7.3's fixed pattern or its mirror, a phase step, or pulses of half a cycle, and 0 to 7 bits after its last whole octet, so the Manchester byte end (5.9.7) ends many receptions. Host traffic in one gap of 33 |
+| `rk3` | All four receive halves on RKIND 3 (5.9.6), at both edges of every cycle: each thread hunts on its own pin, `ui4` to `ui7`, for IEEE 802.3 Manchester frames at its decoder's bit time or 0.2% or 2% off it, with its own RPER (0 to 23, so both of RKIND 3's clamps), RFRAC (255 among its values, so *p* reaches 767, the longest period whose keep test's bound is 128, and 4095, the longest RKIND 3 takes), RGAIN, RACQ, RINV, RDIFF, RMSB, sync pattern, RCNT, REND, CRC, stuffing and REOP (in 7 receptions of 10), and takes words in a loop. Each frame has its own jitter, none, random, section 7.3's fixed pattern or its mirror, a phase step, or pulses of half a cycle, and 0 to 7 bits after its last whole octet, so the Manchester byte end (5.9.7) ends many receptions. Host traffic in one gap of 33 |
 | `fcs` | As `rk3`, with IEEE 802.3 frames that carry a real FCS: threads 0 and 1 mostly 802.3 receivers (the SFD as the sync pattern, CRC-32 and its residue, REOP) on frames with 0 to 7 excess bits, one in 8 with an FCS bit wrong, and thread 0 writing RXOPT after every word it takes, so in mid-reception: a reception keeps its p, RGAIN and RACQ (5.9.6, Start) |
-| `can` | As `rk3`, with CAN-like lines: timed samples that hunt a falling edge, RESYNC mostly with RACQ (only an edge to HLVL pulls, 5.9.6), SMODE 2 mostly with N 5 (a stuff violation ends the reception at its bit, 5.9.7) and CRC-15 to RCNT, on stuffed lines with dominant bits stretched, the sender's clock up to 3% off, a cycle of jitter and stuff violations |
+| `can` | As `rk3`, with CAN-like lines: timed samples that hunt a falling edge, RESYNC mostly with RACQ (only an edge to HLVL pulls, 5.9.6), SMODE 2 mostly with N 5 (a stuff violation ends the reception at its bit, 5.9.7) and CRC-15 to RCNT, with RINV in about half of the receivers (RACQ still judges an edge by the pin's level, 5.9.6), on stuffed lines with dominant bits stretched, the sender's clock up to 3% off, edges up to 2 cycles early or late, and stuff violations |
 
 And `--corners`, instead of images: 2,708 scripted cases, each on every thread, with host commands landing in the
 cycle the script picks, compared every cycle as above:
@@ -190,13 +191,14 @@ halves, 184,286 bits given at a candidate's deadline, and 3,394 receptions that 
 byte boundary. Run 13 then gave 35,015 cycles in which a pad's two halves differ and 821 receptions that REOP's byte
 end ended at a byte boundary.
 
-The program benches on the RTL (`vlcov.py benches`, `programs/check.py` with the RTL in place of `sim/sim.py`):
-487 checks of 16 benches, 487 pass, the same 487 as on `sim/sim.py`. On 2026-11-21, with the benches added since
-(the bypass override, 10BASE-T, USB enumeration, and the unit benches of SPI, CAN, SD, the small protocols and I2S):
-838 checks of 24 benches, every bench but the self-tests of the two protocol checkers, all pass. With RKIND 3's
-decoder of 2026-11-21 and the Manchester byte end: 869 checks of the same 24 benches, all pass, among them
-the 10BASE-T bench's 109, with frames at 802.3's jitter, the fixed patterns of 7.3, phase steps, a partner 0.01% off
-on full-size frames and frames that end in excess bits.
+The program benches on the RTL (`vlcov.py benches`, `programs/check.py` with the RTL in place of `sim/sim.py`): 487
+checks of 16 benches, 487 pass, the same 487 as on `sim/sim.py`. On 2026-11-21, with the benches added since (the
+bypass override, 10BASE-T, USB enumeration, and the unit benches of SPI, CAN, SD, the small protocols and I2S): 808
+checks of 24 benches, every bench but the self-tests of the two protocol checkers, all pass (the word `eth` also ran
+the 10BASE-T checker's self-test, whose 30 checks make no chip). With RKIND 3's decoder of 2026-11-21 and the
+Manchester byte end: 839 checks of the same 24 benches, all pass, among them the 10BASE-T bench's 79, with frames at
+802.3's jitter, the fixed patterns of 7.3, phase steps, a partner 0.01% off on full-size frames and frames that end
+in excess bits.
 
 On the RTL of 2026-11-23, with a reception of RKIND 3 that keeps the *p*, RGAIN and RACQ it started with (5.9.6,
 Start), RKIND 3's structural rule and keep test, timed samples' RESYNC with RACQ and SMODE 2's end at the violating
@@ -221,8 +223,9 @@ bit, the same runs with the same seeds, and the `fcs` and `can` images as runs 1
 **No image differs, and `verif/coverage.sh` runs to its end** (115 minutes with 3 threads). The four images that
 differed on the RTL of 2026-11-21 are among these runs' seeds and give 0 differences: each still writes RXPER in
 mid-reception, and the reception goes on with the *p* it started with, on both sides. The bench counts the unit
-cycles of RKIND 3 receptions after such a write: 104 in run 2, 2,510 in run 4, 53 in run 13 and 90,989 in run 16,
-where thread 0 writes RXOPT after every word it takes; every one of them stays in the set of 2.1, item 4.
+cycles of RKIND 3 receptions after such a write: 673 in run 1, 104 in run 2, 2,510 in run 4, 84 in run 8, 53 in run
+13, 130 in run 15 and 90,989 in run 16, where thread 0 writes RXOPT after every word it takes; every one of them
+stays in the set of 2.1, item 4.
 
 Run 15 gives 3,783,866 unit cycles of an RKIND 3 reception, 12,418 with an edge in both halves, 148,523 bits given
 at a candidate's deadline and 3,405 receptions that the Manchester byte end ended at a byte boundary. In run 16
@@ -233,14 +236,52 @@ bits have gone through it; run 15's 10,922 passes include those.) Run 17 gives 2
 reception with RESYNC and RACQ and 3,900 receptions ended at a stuff violation with SMODE 2. Run 13 gives 35,015
 cycles in which a pad's two halves differ and 821 receptions that REOP's byte end ended at a byte boundary.
 
-The program benches on this RTL: 897 checks of 24 benches, all pass, among them the 10BASE-T bench's 96,
-with the rows for 802.3 B.4.1's jitter budget (a cable's data-dependent jitter in both signs, with random jitter),
-the mirror pattern on frames from a universally administered source, the partner's rate 0.01% off, and the CAN
-unit bench's checks of the two receive rules (a third node behind two arbitrating ones, dominant bits stretched at
-RXD, the sender's clock, the stuff-error flag in the next bit).
+The program benches on this RTL: 866 checks of 24 benches, all pass (the 31 of the 10BASE-T checker's self-test,
+which makes no chip, ran with them), among them the 10BASE-T bench's 96, with the rows for 802.3 B.4.1's jitter
+budget (a cable's data-dependent jitter in both signs, with random jitter), the mirror pattern on frames from a
+universally administered source, the partner's rate 0.01% off, and the CAN unit bench's checks of the two receive
+rules (a third node behind two arbitrating ones, dominant bits stretched at RXD, the sender's clock, the stuff-error
+flag in the next bit).
 
 The SD and CAN benches gained 13 and 18 checks after these runs, with the firmware fixes of 2026-11-27 (SD's start
-bit, CAN's error flag), and have not run under `coverage.sh` since.
+bit, CAN's error flag); the USB enumeration and 10BASE-T benches changed, and the half-duplex node `eth_hd.s` and
+its bench are new.
+
+On 2026-11-29 every run was made again on this RTL (the RTL files of `src/` are byte for byte those of 2026-11-23),
+with the same seeds, the programs and benches of `c339fe9`, and the images as the generators draw them now: the
+`rk3` and `fcs` images with RFRAC 255 among their values, and the `can` images with RINV in about half of their
+receivers (section 2.2). The other 14 runs are as before. **No image differs**: the 17 runs of the table above,
+9,951 images and the 2,708 corner cases, 62,970,000 cycles compared. The unit cycles of RKIND 3 receptions after a
+write of RXPER or RXOPT in mid-reception: 673 in run 1, 104 in run 2, 2,510 in run 4, 84 in run 8, 53 in run 13 and
+89,258 in run 16, every one of them in the set of 2.1, item 4. Run 15 gives 3,764,581 unit cycles of an RKIND 3
+reception, 11,536 with an edge in both halves, 134,811 bits given at a candidate's deadline and 3,157 receptions
+that the Manchester byte end ended at a byte boundary, and run 16 gives 3,826,457, 15,403, 146,478 and 3,953 of the
+same, with 8,619 RKIND 3 receptions that passed their CRC check (run 15's 9,320 include the trivial passes of
+threads 2 and 3, as above). Run 17 gives 1,917,056 unit cycles of timed reception with RESYNC and RACQ and 3,996
+receptions ended at a stuff violation with SMODE 2. Runs 1 to 14 give the numbers of 2026-11-23, run 13's among
+them.
+
+The bench step, with 4 benches at once, ran out of memory under the 24 GiB limit it was given, after 18 of its 24
+words had ended, and `coverage.sh` stopped there. The other six ran afterwards, on the same models: five words by
+`coverage.sh`'s own command line, one at a time, and the word `eth`'s two benches, the 10BASE-T bench and the
+half-duplex node's, each alone in a process of its own (its three self-tests, which make no chip, were left out).
+Each counted its chips through `vlcov.py` as `coverage.sh` does, with a garbage collection before each new chip, so
+that the chips a bench no longer holds are freed at once; that changes no count (three benches run both ways give
+the same count at every point). A bench's counts depend only on its own stimulus, which it draws from its own seeded
+generators, not on the benches or the process beside it. The reports were made from all the count files as
+`coverage.sh` makes them.
+
+The program benches on the RTL: 989 checks, all pass, the same 989 as on `sim/sim.py`, program by program, from the
+25 benches of `programs/check.py` at `c339fe9` other than the 4 self-tests of its protocol checkers: `words`,
+`basic`, `standard`, `trimmed`, `extra`, `manchester`, `dmx`, `ps2`, `mdio`, `jtag_chain`, `swd_host`, `i2c_target`,
+`usb_tx`, `usb_rx`, `usb_dev`, `can`, `bypass`, `eth`, `eth_hd`, `usb_enum`, `spi_unit`, `can_unit`, `sd_unit`,
+`unit_small` and `i2s` (`words` only assembles the programs, so it makes no chip). `coverage.sh` names 24 words, and
+`check.py` runs every bench whose name holds one, so its word `eth` also runs `eth_hd` and three of the self-tests,
+and `can_unit` runs under `can` too. Among the checks: the 10BASE-T bench's 96, the half-duplex node's 77
+(collisions, deference and backoff, and clause 14's link integrity test and jabber), the USB enumeration's 88, the
+SD host's 39 and the CAN unit's 74. `eth_hd.py` runs 42 of its checks, its long runs of the link integrity test and
+jabber, among them 14 broken copies of the program that those runs must catch, in 4 worker processes, whose counts
+`coverage.sh` doesn't collect; counted apart, they hit no point that the other runs miss.
 
 ### 2.5 Planted bugs
 
@@ -292,8 +333,8 @@ threads, the four units) and over every chip of every run: a point is hit if any
 `src/` is counted: the stand-ins in `verif/` (the SRAM model, the buffer cell, the SPI stub) and Verilator's own
 library are left out. `project.sv`, the Tiny Tapeout wrapper, is outside the Verilator model, which starts at
 `pe_core`; it is wiring, which `test/` checks at the pins. Verilator's own `verilator_coverage --annotate` on
-`OUT/merged.dat` marks only two places as never run: the `pcfg` case default and the `CUT_STUFF` block, both in
-section 3.3.
+`OUT/merged.dat` marks only two places of `src/` as never run: the `pcfg` case default and the `CUT_STUFF`
+block, both in section 3.3.
 
 ### 3.2 Per module
 
@@ -358,6 +399,10 @@ is reached; of the new toggle points, 18 never toggle, the zero-extended top bit
 | `pe_decode` | 91 of 91 (100.0%) | 0 of 0 (-) | 62 of 62 (100.0%) |
 | all | 312 of 313 (99.7%) | 660 of 688 (95.9%) | 13154 of 13392 (98.2%) |
 
+On 2026-11-29, every run of section 2.4 of that day and the 25 program benches on the RTL give the table above but
+for one toggle point, bit 15 of `pwh_q` falling (section 3.4), which the `fcs` images reach now: `pe_shift` 6414 of
+6576 toggle points (97.5%), and 13155 of 13392 (98.2%) in all.
+
 ### 3.3 Every line and branch point never hit
 
 After every run, 3 kinds of point remain, all unreachable in this chip:
@@ -392,10 +437,14 @@ same 29 as on 2026-11-11, at the lines above. So did RKIND 3's decoder of 2026-1
 On the RTL of 2026-11-23 the same 29 points are missed, three of them at lines that moved (`CUT_STUFF`'s 852 to 864,
 `CUT_CRC`'s 855 to 867 and 937 to 943; the table gives the new lines), and every arm of RKIND 3's block with its
 structural rule and keep test, of the timed samples' RESYNC with RACQ and of SMODE 2's end is reached.
+On 2026-11-29 the same 29 points are missed, at the same lines.
 
 ### 3.4 Bits that never toggle
 
-Every bit left is constant by design, but one, row 12:
+Every bit left is constant by design. One more was left on 2026-11-23, reachable but not reached: bit 15 of `pwh_q`,
+the window point *p* - *p*/2, falling from 1 to 0. It is 1 only for *p* = 65535 (RPER 255 or more with RFRAC 255)
+and falls back only when a later `scfg` gives a shorter period or a reset follows; on 2026-11-29 the `fcs` images
+(section 2.4, run 16) raise it to 1 and lower it again, once each.
 
 | # | Signal (module) | Bits | Why it can't toggle |
 |---|---|---|---|
@@ -410,7 +459,6 @@ Every bit left is constant by design, but one, row 12:
 | 9 | `rt`, `nrt`, `sp`, `ph_beg` (`pe_shift`) | `rt`, `nrt`: 7 to 0 and 25, 24; `sp`: 25, 24; `ph_beg`: 6 to 0 and 24 | The timed decoder's 26-bit phase words, in 256ths of a cycle: `rt` and `nrt` are FIRST - 1 and FIRST shifted left by 8, so their low byte is constant (0, and 1 in `nrt`, which is inverted), a phase at a start is a multiple of 128 (256, or 128 for RKIND 3's start in the second half, 5.9.6), and the top bits of all four extend values of 24 bits or fewer |
 | 10 | `p`, `wq`, `wh`, `wsel` / `p2` / `dec`, `kbd` (`pe_shift`, in RKIND 3's block `rk3n_f`) | 14 to 12 / 14 to 11 / 14 to 9 | RKIND 3's *p* (512 to 4095), its two window points and the one of them the structural rule's bound takes (`wsel`, by the window's width), 12 bits; *p*/2, 11 bits; and *p*/8 and the keep test's bound (`kbd`: 128 when *p* is below 768, else *p*/8), 9 bits; all zero-extended into the block's 15-bit signed arithmetic (5.9.6, implementation note). This `p2` is not row 8's: the report lists the two under one name |
 | 11 | `rx_n8_q` (`pe_shift`) | 2 to 0 | RXN8 is RXN copied at each byte boundary (5.9.7, the byte end), so 0, 8 or 16: its low 3 bits are 0 |
-| 12 | `pwh_q` (`pe_shift`) | 15, from 1 to 0 only | Reachable, and not reached in these runs: bit 15 of the window point p - p/2 is 1 only for p = 65535 (RPER 255 or more with RFRAC 255), and falls back only when a later `scfg` gives a shorter period or a reset follows. The 2026-11-11 runs hit it; the generators now draw other slot values (THALF and RKIND 3 among them), and none of them falls back from it |
 
 ## 4. Functional coverage
 
@@ -474,6 +522,17 @@ RKIND 3 receptions went on with their own *p* in 91,132 unit cycles after RXPER 
 own RGAIN and RACQ in 82,206 after RXOPT was; with RACQ, 47,693 edges away from HLVL pulled nothing while 43,711
 edges to HLVL pulled.
 
+On 2026-11-29, every run of section 2.4 of that day: the same 917 points, 909 hit, and the same 8 holes. Runs 15 to
+17 drew new images, so the counts of the points they reach moved: the structural rule held back because a bit came
+earlier in the cycle, 15 times; an edge overriding a candidate in its deadline half step, 2,099; an end at a stuff
+violation's own bit with SMODE 2, 5,515; the keep test keeping a candidate at RPER 2 by the bound of 128, 5,967; and
+the structural rule before the window, 7,435. RKIND 3 receptions went on with their own *p* in 89,244 unit cycles
+after RXPER or RFRAC was written, and with their own RGAIN and RACQ in 78,971 after RXOPT was; with RACQ, 44,975
+edges away from HLVL pulled nothing while 41,215 edges to HLVL pulled, and the Manchester byte end kept every bit
+for a stuff violation 34 times (56 on 2026-11-23). The three fewest hits of all are as on 2026-11-23: a commit
+moving a `uio` pin's SEL from shift output B to OUT, 5 times, and a `uo` pin's from B to A, 8, both in the pin
+group, and REOP's byte end keeping every bit for a stuff violation, 8.
+
 ### 4.3 Holes
 
 The 8 points never hit are changes of a half's state in one cycle that the code of 5.9.5 and 5.9.6 can't make:
@@ -514,9 +573,12 @@ Each point the "before" stimulus missed is credited to the first run, in this or
    written by hand from sections 2 to 9, and the program benches and `programs/sigrok/` check behaviour against
    the protocol standards instead.
 5. Builds with a `CUT_` option of `pe_shift.sv` set are not measured.
-6. A wrong end check of the Manchester byte end, one that judged the CRC register's live low half as REOP's end
-   test does, once passed every lockstep run, since the `rk3` images' frames seldom ended with a right CRC. On the
-   RTL of 2026-11-23 the lockstep catches it, in the `fcs` images (802.3 frames with a real FCS and excess bits; the
-   first difference in image 800001) and in the `rk3` images (image 700003), and `test/test.py`'s
+6. A wrong end check of the Manchester byte end, one that judged the CRC register's live low half as REOP's end test
+   does, once passed every lockstep run, since the `rk3` images' frames seldom ended with a right CRC. On the RTL of
+   2026-11-23 the lockstep catches it, with that day's images, in the `fcs` images (802.3 frames with a real FCS and
+   excess bits; the first difference in image 800001) and in the `rk3` images (image 700003), and `test/test.py`'s
    `test_eth_dribble`, `test_eth_excess_fixed` and `test_eth_excess_mirror`, whose good frames end in excess bits,
    each fail on such a copy.
+7. `programs/bench/eth_hd.py` runs 42 of its checks, its long runs of the link integrity test and jabber, in 4
+   worker processes, and `vlcov.py` takes no counts from a worker process, so section 3's code coverage leaves those
+   runs out. Counted apart on 2026-11-29, they hit no point that the other runs miss.
