@@ -1,25 +1,88 @@
 # AI use
 
-This log records how AI tools are used in this project, as the competition asks.
+The competition asks each entry to describe how it used AI tools. Section 7 of the [write-up](WRITEUP.md) gives the
+short answer; this page gives the detail.
 
-| Date | Tool | Scope | How it was checked |
-|---|---|---|---|
-| 2026-10-30 | AI coding assistant | Drafted the UART TX smoke-test RTL, cocotb test, template config and this repo's setup | Tests run on Icarus; a seeded stop-bit bug was caught by the test |
-| 2026-10-30 | AI coding assistant | Ported the design to SystemVerilog, tested which language features survive each tool in the flow, and added the netlist-against-RTL test | Hardened netlist compared with the original Verilog on every pin (3 runs of 2M cycles, 0 mismatches); two synthesis problems reproduced in small separate tests; seeded bugs caught by the tests |
-| 2026-10-31 | AI coding assistant | Sorted the libsigrokdecode decoders against the pool rules, and wrote the draw script and its README | Owner approved publishing. A second session classified all 68 pin-level decoders without seeing the first list, and the 6 differences were settled against datasheets. The draw was tested for repeatability and for an even spread over 200,000 trial draws |
-| 2026-11-01 | AI coding assistant | Drafted the instruction set in `docs/ISA.md`, the simulator and assembler in `sim/`, and the test programs and benches behind them | Owner chose the thread count, the single memory and the scope. The checks were run by machine: three simulators, one compiled from the document itself, ran every program and compared every cycle, and seeded bugs were used to test the checks. |
-| 2026-10-31 to 2026-11-05 | AI coding assistant | Wrote the core RTL in `src/` from the specification, the SRAM macro setup in `src/config.json` and `src/pdn_cfg.tcl`, the Verilator wrapper in `verif/`, the area estimate, decoder generator and macro power check in `tools/`, and the tests in `test/` | Machine checks only: the RTL was compared with the Python simulator on every cycle, hidden state included, on random programs with host traffic, on every test program and over the real SPI link; planted bugs were used to test those checks and the pin-level tests; a synthesised netlist was compared with the RTL pin by pin |
-| 2026-11-05 | AI coding assistant | Prepared the 47 programs in `programs/` for publishing: moved their benches onto `sim/sim.py`, turned the programs that only printed measurements into pass/fail checks with limits from each protocol's published timing, and wrote `programs/check.py` and its README | All 47 programs assemble to the same words as before; 458 checks pass; 26 of 27 planted bugs caught, and the one miss (a CAN sample point the bench's transceiver model can't see) is a known gap |
-| 2026-11-05 | AI coding assistant | Wrote `scripts/setup.sh`, the `setup` job that runs it on a fresh GitHub runner, and the README's Setup section | Machine checks only: the `setup` job ran it with `--install-iverilog` on GitHub's ubuntu-24.04 runner, and it ran on the owner's machine, where every install step was already done; the program checks and the RTL tests passed on both. Further AI sessions tried its failure paths with stub commands, and their fixes are in. `--harden` was not run |
-| 2026-11-06 | AI coding assistant | Moved the build to the March shuttle's flow and to 8x4 tiles: the workflow versions, `info.yaml`, the SRAM placement and power stripes in `src/config.json` and `src/pdn_cfg.tcl`, the cell model paths in `test/Makefile`, the pins and the PDK step of `scripts/setup.sh`, and the docs that name them | The owner decided both moves. Machine checks only: the stripe positions were computed from the macro's LEF for both tile sizes, and the same computation gives the stripes of the last 6x4 build; the RTL tests and program checks pass; the gate-level tests pass on the last 6x4 netlist with the new PDK's cell models; the new PDK step of the setup script ran against stand-in tools through first install, re-run, interrupted install and upgrade. The online build of the 8x4 chip then passed every check, and the macro power check passed on its GDS |
-| 2026-11-07 | AI coding assistant | Found that the SRAM's pin limits would make an enforced slew and capacitance check fail by chance, traced why the flow's repair can't fix them, and wrote the pin buffers in `src/pe_mem.sv`, their placements, the new checks and the fanout limit in `src/config.json`, the RTL model `verif/cells_rtl.v`, and the fix to `tools/estimate.sh`, which had stopped working with the flow's new Yosys | The owner set the goal: enforce the checks, and fix or explain the fanout warnings. Machine checks only: four local builds. The first failed the new checks on the SRAM's pins, the second passed with little margin, and the third stopped in hold repair until the input buffers were left open to it. On the fourth every check passed, the macro power check passed and the gate-level test passed, 23 with 1 skipped, and OpenSTA put the SRAM's worst input slew at 27% of its limit and its worst output load at 10%. The RTL tests pass on Icarus 13.0, 23 with 1 skipped |
-| 2026-11-06 to 2026-11-10 | AI coding assistant | Drafted the shift unit's specification, section 5.9 of `docs/ISA.md`, with its code blocks and tables, studied two Manchester decoders in a model of the receive path, had the drafts reviewed by further sessions and merged the result into the document | The owner set the scope: a general unit for both directions, one per thread, 50 MHz for every demonstration, CRC and bit stuffing in hardware, nothing cut in advance. Machine checks only: the section's code blocks are compiled and run as a model, a script checks the document's claims about its own tables (228 checks), and the six example settings of section 5.9.7 reproduce each standard's published CRC check value |
-| 2026-11-10 | AI coding assistant | Wrote `src/pe_shift.sv` and its integration into the core, the decoder rows, the nine `test_unit_*` tests in `test/test.py`, and the shift unit's model in `sim/sim.py` | Machine checks only: the unit was compared flop by flop with a model compiled from section 5.9 for 1.2 million cycles; the whole chip was compared every cycle with three simulators, one compiled from the document, one written by hand and `sim/sim.py`, for 39 million cycles each with no difference; 31 bugs planted in the integration were each caught by that comparison and by the public tests alone, and 6 more planted by a separate session were each caught by the public tests; the tests pass on Icarus 12.0 and 13.0 and on a synthesized netlist |
-| 2026-11-10 | AI coding assistant | Wrote the formal proofs in `formal/`: the property wrappers, the scripts that read the design and connect the probes, the reset-check generator, the equivalence check, the scripts that run the proofs and plant bugs, and the README | Machine checks only: a second session re-ran every proof and the equivalence check and got the same results, read each property against the specification, and planted 8 bugs of its own, none from the first list. Each one made the matching proof fail |
-| 2026-11-11 | AI coding assistant | Found the build settings for the first chip build with the shift units, in `src/config.json`: eight local builds, replays of single flow steps to see why each one failed, and the comments that give each setting's reason | The owner set the goal: pass every enforced check in every corner. Changing only the flow's settings, and keeping the RTL as tested, was the assistant's own choice. Machine checks only: the passing build's gate-level tests ran on its own netlist, 32 pass and 1 skipped; its slew margins and shortest clock period were measured with the flow's timing tool on its routed result |
-| 2026-11-11 | AI coding assistant | Wrote `programs/sigrok/`: a chip class that records the board's lines, the VCD writer, the sigrok decoder stacks, the scenarios for every bench and its planted bugs, and the `sigrok` workflow | Machine checks only: a second session re-ran the simulator and RTL passes and got the same counts, and planted 6 bugs of its own, none on the first list (wrong bit order, a long write-1 slot, even parity, a low stop bit, a lost mark in the I2C fix, broadcast taken as direct). Each one was caught |
-| 2026-11-11 | AI coding assistant | Fixed the two firmware bugs the sigrok checks found, in `standard/i2c.s` and its copies and in `standard/cec.s`, the CAN bench's forbidden identifier and its decoder's stuff bit after the CRC, and added bench cases that catch each bug | Machine checks only: each new bench check fails on the old program; the program checks and both sigrok passes pass; a second session re-ran them and read both fixes against the protocol documents |
-| 2026-11-11 | AI coding assistant | Wrote `verif/lockstep.py`, the RTL against `sim/sim.py` every cycle, from a development bench, and the coverage scripts `verif/coverage.sh`, `vlcov.py`, `fcov.py` and `cov_shim.cpp`, the proof in `verif/unreachable/`, and `docs/COVERAGE.md` | Machine checks only: the bench reproduces the development bench's runs to the digit; of 129 planted bugs, all but 3 are caught, and those 3 are shown equivalent within the specification; a second session re-ran samples with fresh seeds (0 differ), re-ran the proof, and planted 2 bugs of its own, both caught |
-| 2026-11-11 | AI coding assistant | Prepared the specification's other two simulators for publishing, `sim/sim2.py` and `sim/docsim.py` (compiled from the document's code blocks and table), with `sim/isatable.py`, `sim/asm2.py`, `sim/claims.py`, the new `sim/compare.py` and `sim/README.md` | Machine checks only: the public files come from the same sources as before, and the files already public stay byte-identical; 226 claims pass; the three simulators agree on every cycle of 441 runs; four changes planted in a copy of the document each made the simulator that follows them stand apart; a second session rebuilt the files, re-ran both checks and a fresh-seed comparison, and planted a change of its own, which was caught |
-| 2026-11-11 | AI coding assistant | Kept the link traffic of every test in `test/test.py` inside section 9.1, and made `test_matches_simulator`'s stimulus pass for any seed; wrote the bypass demo `programs/advanced/uart_bypass.s`, its bench `programs/bench/bypass.py`, its sigrok case and `test_bypass_override` | Machine checks only: the tests pass at RTL and at gate level; the new stimulus catches RTL bugs the old one missed; 5 bugs planted in the demo are caught by its bench and 1 by sigrok; a second session re-ran the checks and planted 3 bugs of its own in the demo, each caught |
-| 2026-11-12 | AI coding assistant | Reworked the equivalence check `formal/chip.eqy` for the real build's netlists: the matching rules, the proof strategies, `inv_flops.v`, `pinbuf_box.v`, `plant_netlist.py` and the netlist bugs in `teeth.sh`; found that EQY's `sat` strategy checks nothing on this design, and rewrote the README's account of the earlier result | Machine checks only: every rule's netlist bug is caught; a second session re-ran the check with two netlist bugs of its own, and exactly their two pieces failed while the other 106 proved, and reproduced the `sat` base case's missing model on the 37-cell case |
+## How I ran the project
+
+I led the project and used AI coding assistants throughout it, for code, tests, proofs and documentation. I worked
+through one coordinating session: it split each job into stages, gave each stage to a separate session with a
+written brief, re-checked each job's results with fresh seeds and bugs of its own before anything built on them, and
+brought me the main choices that shaped the chip, each with a recommendation. The other design and build choices
+were the assistants' own; [DECISIONS.md](DECISIONS.md) lists them with mine, each with its date and reason.
+
+These decisions are mine: four threads in fixed rotation, one memory for code and data in the PDK's SRAM macro, a
+general shift unit per thread for both directions, the 50 MHz clock, CRC and bit stuffing in hardware, and the move
+to 8 x 4 tiles. [DECISIONS.md](DECISIONS.md) gives each one with its date and reason.
+
+Several times I asked for more, or for something sooner, than the assistants had planned:
+
+1. **Every protocol the competition names.** The first plan left USB, 10BASE-T and CAN as extras, if time allowed.
+   I made them all required, and asked for 10 Mbit Ethernet, which firmware alone can't reach at one instruction
+   every 4 cycles. That is why each thread has a shift unit.
+2. **A more stable receiver.** The first Manchester decoder had no margin for 802.3's jitter at 40 MHz. I asked for
+   a more stable one, and it became the phase-following decoder of section 5.9.
+3. **CRC and stuffing in hardware, nothing cut in advance.** The assistants had proposed leaving both out, and a
+   list of features to drop if time ran short. I kept every piece, and the area study then showed that it all fits.
+4. **The RTL before the chip build.** The assistants were tuning build settings on a stand-in for the shift units
+   before their RTL existed. I stopped that until the RTL was finished and matched the simulators. A day later the
+   finished RTL passed every check of the chip build.
+5. **End-to-end tests now, not after the freeze.** The assistants had planned the 10BASE-T and USB firmware for
+   after the hardware freeze. I had both run end to end at once, on the RTL and on the chip's netlist. That found
+   three shortfalls in the hardware against the standards, 10BASE-T's receive jitter and transmit edges and USB's
+   dribble bits, while the RTL could still change.
+6. **Fix the hardware, don't document it.** The assistants proposed documenting the 10BASE-T limits. I asked for the
+   hardware to be fixed instead, and for the RTL to change wherever a test needed it. The shift units got half-cycle
+   timing from the cell library's latches: at a 50% clock it puts 10BASE-T's transmit edges on the 50 ns grid, and
+   it times every received edge to 10 ns. They also got a byte end that takes USB's dribble bits.
+7. **Rigour without hardware.** With no hardware to try the chip on before the freeze, I asked for everything else
+   to be checked as rigorously as it could be. That brought outside libraries that read the 10BASE-T and USB
+   traffic, and a rebuild of the chip from a clean clone of the repository, which gave the same chip.
+
+## What the assistants did
+
+- **Specification and simulators.** They drafted [ISA.md](ISA.md), including the shift unit's section 5.9, and wrote
+  the three simulators, the assembler and the check of the document's claims about itself, in
+  [`sim/`](../sim/README.md).
+- **RTL and the chip build.** They wrote the RTL in `src/` from the specification, including the buffers at the
+  SRAM's pins, and found the build settings in `src/config.json`: the macro's placement and power stripes, and the
+  repair and routing settings that pass every enforced check.
+- **Programs.** They wrote the programs in [`programs/`](../programs/README.md) and their benches. Some checkers they
+  wrote from the standards first: the first 10BASE-T and USB checkers and the checker of 802.3's link integrity test
+  and jabber function, each before its firmware, and those of SWIM, AVR PDI and the NES gamepad before those
+  programs were ported, with some rules changed after the port, each change named in its checker.
+- **Programs written from the specification alone.** The programs for SWIM, AVR PDI and the NES gamepad were first
+  written on 2026-10-31 by a fresh assistant session that had only sections 1 to 11 of the specification, a short
+  README, an assembler and a simulator, the protocols' published manuals and project notes that say no more about the
+  design than section 1 does. A second session then tried to refute that work: it confirmed that all three ran at
+  their real rates in simulation and corrected some of the first session's statements. On 2026-11-29 the programs were
+  ported to today's instruction set, and new benches judge them against each protocol's own document.
+- **Verification.** They wrote the tests in `test/`, the lockstep and the coverage scripts in `verif/`
+  ([COVERAGE.md](COVERAGE.md)), the sigrok checks, the outside-parser check in
+  [`programs/parsers/`](../programs/parsers/README.md), and the proofs and the netlist equivalence check in
+  [`formal/`](../formal/README.md).
+- **The demo board's host.** They wrote the MicroPython host in [`host/`](../host/README.md), from the RP2350's
+  datasheet and Tiny Tapeout's SDK, and the tests that run it against the simulator, the RTL and the netlist.
+- **Setup and documents.** They wrote [`scripts/setup.sh`](../scripts/setup.sh) and the project's CI workflows,
+  sorted the [flexibility pool](../flex/README.md), wrote its draw script and drafted its judging rules and
+  predictions, and drafted these documents.
+
+## How the work was checked
+
+No result was taken on trust. Each was checked by machine:
+
+- **Against outside references**, written by other people: sigrok's protocol decoders, the packet libraries dpkt,
+  usb-protocol and crccheck, standard libraries such as `zlib`, and the check values the standards publish.
+- **Against independent models.** Three simulators compute what the chip should do, one of them compiled straight
+  from the specification, and they are compared with each other on every cycle. The RTL is compared with one of
+  them, `sim/sim.py`, on every clock cycle, and was compared with all three when the shift units were added. The
+  final netlist is proved equal to the RTL, and a rebuild from a clean clone of the repository gave the same chip.
+- **With planted bugs.** Bugs were put into the design and the programs on purpose, to measure what each check
+  catches.
+- **By a second session.** A separate AI session re-ran each result and planted bugs of its own, so no result rests
+  on the word of the session that produced it. Where one of its bugs passed at first and changed something
+  observable, it showed a case no test sent and led to a new test, which now catches it.
+
+These checks have one limit: each compares two things. If the specification, the simulators and the RTL all shared
+one misreading of a standard, they would agree with each other; the outside references are there to catch that.
+Section 3 of the write-up describes each check, and [STATUS.md](STATUS.md) has the current numbers.

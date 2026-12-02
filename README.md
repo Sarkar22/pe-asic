@@ -5,6 +5,7 @@
 A Tiny Tapeout design for IHP SG13CMOS5L that emulates digital protocols after fabrication. One programmable core runs four hardware threads in a fixed rotation, one instruction per 4 cycles each, with pin changes that land on exact cycles and one memory for code and data. Each protocol is a program loaded over an SPI link from a host, not a block of hardware.
 
 - [Read the documentation for project](docs/info.md)
+- [Write-up: how it was designed and verified](docs/WRITEUP.md)
 - [Instruction set: the full specification](docs/ISA.md)
 - [Simulator and assembler: run a program in Python](sim/README.md)
 - [Protocol programs: 66 programs and the benches that check them](programs/README.md)
@@ -13,6 +14,7 @@ A Tiny Tapeout design for IHP SG13CMOS5L that emulates digital protocols after f
 - [Architecture of the RTL and how to run the tests](docs/ARCHITECTURE.md)
 - [Status: chip numbers, tests and open items](docs/STATUS.md)
 - [Decisions and why](docs/DECISIONS.md)
+- [How AI tools were used](docs/AI_USE.md)
 - [Flexibility trial: the protocol pool and the draw](flex/README.md)
 
 ## Protocols
