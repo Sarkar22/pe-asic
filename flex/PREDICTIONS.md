@@ -1,6 +1,6 @@
 # Predictions, made before the draw
 
-Written on 2026-11-29, before drand round 34619812 exists, for all 21 protocols in the pool. For each: whether we
+Written on 2026-11-29, before the draw's random value existed (drand round 34486475, named on 2026-12-02 in place of round 34619812), for all 21 protocols in the pool. For each: whether we
 expect the frozen hardware to carry it, our estimate of the chance that it passes by the rules in
 [README.md](README.md#how-a-result-is-judged), the role we would take, what it needs, the riskiest part, and the
 conditions the judging allows it.

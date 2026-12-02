@@ -88,6 +88,6 @@ The pin-level tests catch 50 of 81 bugs planted in the core RTL before the shift
 | 2026-11-27 | The online build of that RTL matches the local one, with precheck and the gate-level tests passing; SD's start bit and CAN's error flag fixed in firmware, with no RTL change, and every online check green on that commit; half-duplex 10BASE-T with collisions (CSMA/CD) and USB's chapter 9 requests in firmware, with no RTL change |
 | 2026-11-28 | IEEE 802.3 clause 14's link integrity test and jabber function in the half-duplex 10BASE-T node, in firmware, with no RTL change; a host for the demo board's RP2350 in MicroPython, tested at RTL and at gate level, with no RTL change |
 | 2026-11-29 | SWIM, AVR PDI and NES gamepad programs, first written on 2026-10-31 from sections 1 to 11 of ISA.md alone, ported with fixes and checked against UM0470, the XMEGA AU manual and the CD4021B data sheet |
-| 2026-12-06 | Hardware freeze, tag `hw-freeze` ([flexibility trial](../flex/README.md)) |
-| 2026-12-07 | Three protocols drawn for the flexibility trial |
+| 2026-12-02 | Hardware freeze, tag `hw-freeze` ([flexibility trial](../flex/README.md)) |
+| 2026-12-03 | Three protocols drawn for the flexibility trial, from drand round 34486475 |
 | 2027-01-13 | Submission |

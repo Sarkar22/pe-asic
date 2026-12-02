@@ -5,14 +5,14 @@ The chip has to learn new protocols after fabrication. We test that on protocols
 ## How it works
 
 1. **The pool is fixed first.** `decoders.csv` lists all 131 decoders of [libsigrokdecode](https://github.com/sigrokproject/libsigrokdecode/tree/71f451443029322d57376214c330b518efd84f88) at commit `71f4514`, each marked `pool` or `out` with its reason. 21 are in the pool: 25 when it was published on 2026-10-31, and four left on 2026-11-27 by rule 5. The `rule` column gives the first rule below that a decoder fails. The file can change only before `hw-freeze`, in a public commit that says why.
-2. **The hardware freezes.** We push the tag `hw-freeze` with a GitHub Release, planned for 2026-12-06.
-3. **A public random value makes the draw.** [drand](https://drand.love) quicknet round 34619812 comes out at 2026-12-07 17:00:00 UTC, and nobody can know it before then. `draw.py` turns it into 3 protocols.
+2. **The hardware freezes.** We pushed the tag `hw-freeze` with a GitHub Release on 2026-12-02.
+3. **A public random value makes the draw.** [drand](https://drand.love) quicknet round 34486475 comes out at 2026-12-03 01:53:09 UTC, and nobody can know it before then. `draw.py` turns it into 3 protocols.
 4. **Firmware comes last.** The 3 protocols get firmware with the hardware frozen. Authors work from the public documents only and log their hours. A bug fix to the RTL after the freeze goes in its own pull request and is listed with the results.
 5. **Every result is published,** including "can't be done, because ...", next to what [PREDICTIONS.md](PREDICTIONS.md) expected for it.
 
 A protocol passes when firmware takes a real role in it and its pin trace passes that protocol's sigrok decoder, in simulation and on the frozen RTL, by the rules in [How a result is judged](#how-a-result-is-judged). [PREDICTIONS.md](PREDICTIONS.md) gives what we expect for each of the 21, written before the draw.
 
-If the freeze slips, we'll commit a later round before this one comes out, so the tag always comes first.
+The tag always comes first. The round named first was 34619812, at 2026-12-07 17:00:00 UTC, with the freeze planned for 2026-12-06. The hardware froze earlier, on 2026-12-02, so a public commit made after the tag moved the draw to round 34486475, before that round existed. Round 34619812 is no longer used.
 
 ## How a result is judged
 
@@ -71,7 +71,7 @@ A decoder is in the pool only if all of these hold. None of them asks whether ou
 ## Repeat the draw
 
 ```sh
-curl -s https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34619812
+curl -s https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34486475
 python3 flex/draw.py <randomness>
 ```
 

@@ -866,10 +866,12 @@ nobody can know in advance.
    firmware (I2S, TDM audio, SD cards in SD mode, XY2-100). An independent re-check (section 7) classified the
    pin-level decoders again without seeing the first list; each difference was settled, and
    [`flex/decoders.csv`](../flex/decoders.csv) gives every decoder's reason.
-2. The tag `hw-freeze`, planned for 2026-12-06.
-3. drand quicknet round 34619812, published at 2026-12-07 17:00:00 UTC. `flex/draw.py` ranks each pool name by the
-   SHA-256 of `<randomness>:<name>` and takes the first 3. Anyone can repeat it; with 64 zeros it prints `dali`,
-   `ir_rc5` and `dsi`.
+2. The tag `hw-freeze`, pushed on 2026-12-02.
+3. drand quicknet round 34486475, published at 2026-12-03 01:53:09 UTC. The round named first, 34619812 of 2026-12-07,
+   went with a freeze planned for 2026-12-06; the hardware froze earlier, and a public commit made after the tag
+   moved the draw to round 34486475 before it existed, so the tag still came first. `flex/draw.py` ranks each
+   pool name by the SHA-256 of `<randomness>:<name>` and takes the first 3. Anyone can repeat it; with 64 zeros
+   it prints `dali`, `ir_rc5` and `dsi`.
 4. Firmware for the 3, on the frozen hardware, from public documents only, with the hours logged. An RTL fix after
    the freeze goes in its own pull request and is listed with the results. Every result is published, "can't be
    done" included.
@@ -993,10 +995,10 @@ What is not verified:
 
 What comes next:
 
-1. **The hardware freeze** on 2026-12-06, tagged `hw-freeze`, with the trial's judging rules and predictions public
+1. **The hardware freeze** on 2026-12-02, tagged `hw-freeze`, with the trial's judging rules and predictions public
    before it.
-2. **The flexibility draw** on 2026-12-07 at 17:00 UTC, then firmware for the three drawn protocols, each result
-   judged by the published rules and published next to its prediction.
+2. **The flexibility draw** from drand round 34486475, at 2026-12-03 01:53:09 UTC, then firmware for the three
+   drawn protocols, each result judged by the published rules and published next to its prediction.
 3. **Submission** on 2027-01-13.
 
 ## Appendix: reproduce the results
