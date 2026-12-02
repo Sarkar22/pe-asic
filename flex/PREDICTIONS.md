@@ -49,7 +49,7 @@ decoder for any other reason fails the protocol, even where the decoder is the o
 | Protocol | Decoder options, judged pin | Trace | Traffic the firmware avoids |
 |---|---|---|---|
 | maple_bus | - | - | - |
-| spdif | - | starts from idle at a block start (B preamble) | - |
+| spdif | - | starts from idle at a block start (B preamble); compared from the second subframe sent to the one before the last | - |
 | mcs48 | - | - | - |
 | ieee488 | the serial (IEC) channels | - | - |
 | sda2506 | - | decoded at 500 kHz (`-I vcd:downsample=200`); D steady from 2 µs before each CLK rise | - |
@@ -107,6 +107,8 @@ A half bit is 17.715 cycles at 50 MHz: TPER 17 with TFRAC 183 (ISA 5.9.3).
 One shift unit sends one unit bit per half bit with toggle coding (SYMS 0, TGLA 1). Data bits and the B, M and W preambles, which break biphase mark on purpose, are then all toggle patterns. A unit in biphase-mark mode can't make the preambles (ISA 5.9.3).
 
 The parity bit's second half can be the CRC register's append at width 1 (ISA 5.9.7, Parity).
+
+The decoder spends the first subframe finding its pulse widths and decodes each bit at the next edge, so a result is compared from the second subframe sent to the one before the last.
 
 The feeding thread has about 283 instruction slots per subframe against an estimated 60 to 155 needed. It must never fall behind, because an underrun ends the send (ISA 5.9.5).
 
@@ -260,7 +262,7 @@ One bidirectional pin in open drain with a pull-up, at 3.3 V (the AM2302 runs fr
 
 All decoder windows are tens of microseconds. Nominal timing keeps at least 5 µs of margin: start low at least 1 ms, response 80 and 80 µs, bit low 50 µs, bit high 26 to 28 or 70 µs (AM2302 data sheet).
 
-**Riskiest:** the decoder resets silently on any duration outside a window and reports only the checksum, as 'Checksum: not OK' in its ordinary checksum class when it fails, so a pass compares the humidity and temperature values. Its windows also take timing outside the data sheet without a warning, such as a 0 held high for 33 µs or a host start low of 0.8 ms.
+**Riskiest:** the decoder resets silently on any duration outside a window and reports only the checksum, as 'Checksum: not OK' in its ordinary checksum class when it fails, so a pass compares the humidity and temperature values and needs its checksum result. Its windows also take timing outside the data sheet without a warning, such as a 0 held high for 33 µs or a host start low of 0.8 ms.
 
 ### wiegand
 

@@ -16,7 +16,7 @@ If the freeze slips, we'll commit a later round before this one comes out, so th
 
 ## How a result is judged
 
-We fixed these rules on 2026-11-29, before anyone can know the draw. Until then the rule was one sentence, "the pin
+We fixed these rules on 2026-11-29, before anyone can know the draw. On 2026-12-02, still before, we published the judge that applies them, with two clarifications in [PREDICTIONS.md](PREDICTIONS.md) (am230x and spdif). Until then the rule was one sentence, "the pin
 trace decodes with no errors", and nine of the pool's decoders never report an error, so it couldn't judge them alone.
 
 1. **The decoder** is the protocol's decoder in libsigrokdecode's tree at commit `71f4514`, the pool's own, run by
@@ -50,6 +50,10 @@ Timing is judged only as far as each decoder judges it. We varied the timing of 
 documents for 12 of the decoders: 11 decoded some timing outside their documents without a warning, and pjdl lost
 the frame, with no error, at every change we tried. [PREDICTIONS.md](PREDICTIONS.md) gives what we measured for each
 of them.
+
+[`judge.py`](judge.py) applies these rules to a result, and [`test_judge.py`](test_judge.py) tests it on records written
+from the protocols' documents and on the decoders' own outputs; both were public before the draw's random value
+existed.
 
 ## What is in the pool
 

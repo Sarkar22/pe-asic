@@ -28,3 +28,6 @@ jobs:
       # The simulator only: the RTL run needs the Verilator models of verif/
       - name: Decode every program's bus with sigrok
         run: python3 programs/sigrok/check.py
+
+      - name: Test the flexibility trial's judge
+        run: python3 flex/test_judge.py
