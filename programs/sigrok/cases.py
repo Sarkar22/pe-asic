@@ -3478,6 +3478,195 @@ def g_nes(runner, log):
         b.sigrok(ctx, st, nes_frames, ctx.value['want'], bench=ctx.value['reads'])
     b.close()
 
+
+# ---------------------------------------------------------------------------------------------------------------
+# the flexibility trial's protocols: DSI, DALI and S/PDIF
+
+def dsi_frames(d):
+    """The dsi decoder's 'Data: XX' texts, as integers. The decoder has no error class."""
+    return [int(a.text.split(': ', 1)[1], 16) for a in sorted(d.of('dsi', 'raw'), key=lambda a: a.ss)
+            if a.text.startswith('Data: ')], []
+
+
+def g_dsi(runner, log):
+    import dsi as D
+    log.group('extra/dsi_ctl.s', title='DSI control unit on uo1, bench/dsi.py case')
+    st = [('dsi', {'dsi': 'uo1'}, {'polarity': 'active-high'})]
+    b = Batch(runner, '12 values on thread 0 and 2 on thread 2, as fast as the mailbox takes them', 'frames')
+    for name, kw in (('t0', dict(D.JUDGED)), ('t2', dict(values=(0x6B, 0xD4), thread=2, align=1))):
+        ctx = b.run('dsi_' + name, D.case, **kw)
+        b.sigrok(ctx, st, dsi_frames, [v & 0xFF for v in kw['values']], bench=[v for _, v in ctx.value['rep'].frames])
+    b.close()
+
+
+def dali_stack(line):
+    """dali, active high on either pin of AN1465 Figure 5's transceiver (high while the bus is low)."""
+    return [('dali', {'dali': line}, {'polarity': 'active-high'})]
+
+
+def dali_items(d):
+    """The texts of the decoder's raw-data row: 'Startbit: 1' then 'Raw data: XX' twice for a forward frame, or
+    'Reply: XX' for a backward frame. The decoder reports no errors."""
+    return [a.text for a in d.of('dali', 'raw')], []
+
+
+def dali_bench(chip, sig, n):
+    """The same items from bench/dali_check.py's own decoder, on the same pin."""
+    import dali_check
+    out = []
+    for f in dali_check.frames(trace_of(chip).wave(sig, n), 1):
+        if f.kind == 'forward' and not f.errors:
+            out += ['Startbit: 1', 'Raw data: %02X' % f.addr, 'Raw data: %02X' % f.data]
+        elif f.kind == 'backward' and not f.errors:
+            out += ['Startbit: 1', 'Reply: %02X' % f.data]
+    return out
+
+
+def dali_run(script, which, **kw):
+    import dali
+    gears = dali.main_gears() if which == 'main' else [dali.gear_a()]
+    return dali.run_case(script, gears, **kw)
+
+
+def g_dali(runner, log):
+    import json
+    import dali as D
+    log.group('extra/dali.s', title='DALI control device: TX uo1, RX ui3 (the bus through AN1465 Figure 5\'s '
+              'transceiver), bench/dali.py')
+    b = Batch(runner, 'the trial\'s script with two gear on thread 0, and two queries on threads 1 to 3: RX carries '
+              'every frame on the bus, TX the forward frames', 'items')
+    for name, script, which, kw in (('dali_main', D.MAIN, 'main', {}),
+                                    ('dali_t1', D.SHORT, 'a', dict(thread=1, align=3)),
+                                    ('dali_t2', D.SHORT, 'a', dict(thread=2, align=2)),
+                                    ('dali_t3', D.SHORT, 'a', dict(thread=3, align=1))):
+        st = D.statement(script)
+        if name == 'dali_main':
+            os.makedirs(runner.work, exist_ok=True)
+            with open(os.path.join(runner.work, name + '.statement.json'), 'w') as fh:
+                json.dump(st, fh, indent=1)
+                fh.write('\n')
+        ctx = b.run(name, dali_run, script, which, **kw)
+        if ctx.value['results'] != D.expected_results(script):
+            b.fail(name, 'results %s, the tables give %s' % (ctx.value['results'], D.expected_results(script)))
+        b.sigrok(ctx, dali_stack('ui3'), dali_items, st['content'], bench=dali_bench(ctx.chip, 'ui', D.RXP))
+        fwd = [t for i, t in enumerate(st['content']) if not (t.startswith('Reply') or (
+            t == 'Startbit: 1' and i + 1 < len(st['content']) and st['content'][i + 1].startswith('Reply')))]
+        b.sigrok(ctx, dali_stack('uo1'), dali_items, fwd, bench=dali_bench(ctx.chip, 'uo', D.TXP), tag='tx')
+        if runner.rtl and name == 'dali_main':      # both records, for flex/judge.py
+            runner.vcd(ctx, name, chip=ctx.sim_chips[-1], sim_side=True)
+    b.close()
+
+
+def spdif_stack(data):
+    return [('spdif', {'data': data}, {})]
+
+
+def spdif_subframes(d):
+    """sigrok spdif (libsigrokdecode 0.5.3): preamble letter, the 24-bit audio word, V, U, C and P for each subframe
+    whose parity bit it decoded (spdif_item), and its errors ('Unknown Preamble'). Its classes are 0.5.3's: 'samples'
+    holds the audio word (slots 4-27, LSB first), 'validity' prints V for 0 and E for 1. It checks neither parity nor
+    channel status, so P and C are compared with the stimulus."""
+    out, errs = [], []
+    for a in d.of('spdif'):
+        if a.cls == 'preamble':
+            if a.text.startswith('Preamble'):
+                out.append([a.text.split()[-1]])
+            else:
+                errs.append(a.text)
+                out.append(['U'])
+        elif not out:
+            continue
+        elif a.cls == 'samples':
+            out[-1].append(int(a.text.split('0x', 1)[1], 16))
+        elif a.cls == 'validity':
+            out[-1].append(0 if a.text == 'V' else 1)
+        elif a.cls in ('subcode', 'chan_stat', 'parity'):
+            out[-1].append(int(a.text.split(': ', 1)[1]))
+    if out and len(out[-1]) < 6:
+        out.pop()
+    return [spdif_item(x) for x in out], errs
+
+
+def spdif_item(x):
+    """One subframe as one item: 'W 7474248 0 0 0 1' (preamble, audio, V, U, C, P)."""
+    return ' '.join(str(v) for v in x)
+
+
+def spdif_windows(r):
+    """(lo, hi) of each stream on the line, lo the cycle before its first transition: 0.5.3's decoder measures its
+    first pulse from the record's first sample (71f4514's skips two edges instead), so a record with an idle lead in
+    front of a stream throws its pulse widths off."""
+    import spdif_check
+    tr, _ = spdif_check.transitions(r.line)
+    runs = spdif_check.split(tr, 8 * CLK / (128.0 * 22050) / 2)
+    out = []
+    for k, run in enumerate(runs):
+        hi = runs[k + 1][0] - 1 if k + 1 < len(runs) else None
+        out.append((run[0] - 1, hi))
+    return out
+
+
+def g_spdif(runner, log):
+    import spdif as S
+    import spdif_check
+    log.group('advanced/spdif_tx.s', title='S/PDIF transmitter on the shift unit, uo6, bench/spdif.py; sigrok spdif')
+    st = spdif_stack('uo6')
+    letter = {'Z': 'B', 'X': 'M', 'Y': 'W'}
+
+    def want_of(streams):
+        # sigrok decodes from the second subframe sent (its first pulses go to finding the widths) to the one before
+        # the last (it decodes each bit at the edge after it)
+        return [[spdif_item((letter[p], a, v, u, c, par)) for p, a, v, u, c, par in w[1:-1]]
+                for w in S.expected_of(streams)[0]]
+
+    def bench_of(r, k):
+        rep = spdif_check.check(r.line, fs=22050)
+        if k >= len(rep.streams):
+            return None
+        return [spdif_item((letter.get(x.pre, '?'), x.audio, x.v, x.u, x.c, x.p))
+                for x in rep.streams[k].subframes[1:-1]]
+
+    for title, runs in (
+            ('22.05 kHz, 24 frames of random samples on threads 0 to 3', [
+                ('t%d' % t, [(24, S.table_random(500 + t), None)], dict(tid=t, align=(t + 1) % 4)) for t in range(4)]),
+            ('22.05 kHz, the judged run (194 frames of a sine, thread 2), 400 frames, and 70 frames of each special '
+             'table', [('judged', S.judged_streams(), dict(tid=2, align=1)),
+                       ('400', [(400, S.table_random(7), None)], dict(tid=1, align=3)),
+                       ('ones', [(70, S.table_const(0xFFFFFF, 0xFFFFFF), None)], dict(tid=3, align=2)),
+                       ('alt', [(70, S.table_const(0xAAAAAA, 0x555555), None)], dict(tid=0, align=0)),
+                       ('walk', [(70, S.table_walk(), None)], dict(tid=1, align=1))]),
+            ('three streams back to back, a new table each and a new channel status block before the second', [
+                ('three', [(5, S.table_random(31), None), (200, S.table_sine(), S.consumer_status(copy=0)),
+                           (3, S.table_random(32), None)], dict(tid=0, align=1))])):
+        b = Batch(runner, title, 'subframes')
+        for name, streams, kw in runs:
+            ctx = b.run('spdif_' + name, S.spdif_run, streams, **kw)
+            r = ctx.value
+            wants = want_of(streams)
+            wins = spdif_windows(r)
+            if len(wins) != len(wants):
+                b.fail(ctx.name, '%d streams on the line, %d sent' % (len(wins), len(wants)))
+                continue
+            for k, ((lo, hi), want) in enumerate(zip(wins, wants)):
+                b.sigrok(ctx, st, spdif_subframes, want, bench=bench_of(r, k), tag='s%d' % k, lo=lo, hi=hi)
+            if r.mout != [0] * len(streams) or r.late or r.ill:
+                b.fail(ctx.name, 'MOUT %s, LATE %s, ILL %s' % (r.mout, r.late, r.ill))
+        b.close()
+    b = Batch(runner, '32, 44.1 and 48 kHz on threads 1 to 3: TPER and TFRAC only, the channel status declaring the '
+              'rate', 'subframes')
+    for k, fs in enumerate((32000, 44100, 48000)):
+        tper, tfrac = S.RATES[fs]
+        streams = [(24, S.table_random(fs), S.consumer_status(fs=fs))]
+        ctx = b.run('spdif_%d' % fs, S.spdif_run, streams, defs={'TPER': tper, 'TFRAC': tfrac}, tid=k + 1,
+                    align=(k + 2) % 4)
+        r = ctx.value
+        lo, hi = spdif_windows(r)[0]
+        b.sigrok(ctx, st, spdif_subframes, want_of(streams)[0], tag='s0', lo=lo, hi=hi)
+        if r.mout != [0] or r.late or r.ill:
+            b.fail(ctx.name, 'MOUT %s, LATE %s, ILL %s' % (r.mout, r.late, r.ill))
+    b.close()
+
+
 GROUPS = [
     ('basic_uart', g_basic_uart),
     ('basic_spi', g_basic_spi),
@@ -3509,6 +3698,9 @@ GROUPS = [
     ('swim', g_swim),
     ('avr_pdi', g_avr_pdi),
     ('nes', g_nes),
+    ('dsi', g_dsi),
+    ('dali', g_dali),
+    ('spdif', g_spdif),
     ('basic_images', g_basic_images),
     ('teeth', g_teeth),
 ]

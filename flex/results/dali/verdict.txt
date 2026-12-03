@@ -1,0 +1,1 @@
+PASS dali: sim, rtl (equal on every cycle), 73 content items as expected

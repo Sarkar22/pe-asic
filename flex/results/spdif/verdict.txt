@@ -1,0 +1,1 @@
+PASS spdif: sim, rtl (equal on every cycle), 386 content items as expected

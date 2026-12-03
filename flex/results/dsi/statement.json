@@ -1,0 +1,35 @@
+{
+ "pins": {
+  "dsi": "uo1"
+ },
+ "role": "controller, a DSI control unit: sends each dimming value the host posts as one forward frame on uo1, to the DSI bus through a non-inverting line driver",
+ "partner": "bench/dsi_ballast.py, a ballast's receiver written from Tridonic's DSI specification V2.0 (2001), sections 4.1 to 4.3.1 and 5.1; it must take every frame and ignore none",
+ "content": [
+  "Data: 00",
+  "Level: 0%",
+  "Data: 01",
+  "Level: 0%",
+  "Data: 80",
+  "Level: 50%",
+  "Data: FF",
+  "Level: 100%",
+  "Data: 55",
+  "Level: 33%",
+  "Data: AA",
+  "Level: 66%",
+  "Data: 0F",
+  "Level: 5%",
+  "Data: F0",
+  "Level: 94%",
+  "Data: 7F",
+  "Level: 49%",
+  "Data: FE",
+  "Level: 99%",
+  "Data: 33",
+  "Level: 20%",
+  "Data: C9",
+  "Level: 78%"
+ ],
+ "written": "2026-12-03 02:28:13 UTC",
+ "judged_scenario": "programs/bench/dsi.py case(**JUDGED): values 00 01 80 FF 55 AA 0F F0 7F FE 33 C9 on thread 0 at alignment 0"
+}

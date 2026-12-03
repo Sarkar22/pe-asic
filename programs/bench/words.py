@@ -22,7 +22,8 @@ WORDS = {
     'advanced/i2c_fp.s': (87, 128), 'advanced/usb_tx.s': (43, 128), 'advanced/usb_rx.s': (69, 128),
     'advanced/usb_dev.s': (194, 512), 'advanced/can.s': (166, 512), 'advanced/uart_bypass.s': (65, 128),
     'advanced/swim.s': (296, 512), 'advanced/avr_pdi.s': (178, 512), 'extra/nes_console.s': (67, 128),
-    'extra/nes_pad.s': (38, 128),
+    'extra/nes_pad.s': (38, 128), 'extra/dsi_ctl.s': (23, 128), 'extra/dali.s': (64, 128),
+    'advanced/spdif_tx.s': (138, 512),
 }
 PROGRAMS = tuple(WORDS)
 

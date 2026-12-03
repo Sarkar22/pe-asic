@@ -1,6 +1,7 @@
 .DS_Store
 .idea
 *.vcd
+!flex/results/*/*.vcd
 *.fst
 *.fst.hier
 runs

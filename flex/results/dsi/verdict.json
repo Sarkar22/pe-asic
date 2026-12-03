@@ -1,0 +1,131 @@
+{
+ "protocol": "dsi",
+ "decoder": "dsi",
+ "tree": {
+  "commit": "71f451443029322d57376214c330b518efd84f88",
+  "tarball_sha256": "a2fa2d6675775d64c43575febaf02c498a977c8bdc4a8dd3c7e5c87d1c5d7887",
+  "files": 290
+ },
+ "sigrok_cli": "0.7.2",
+ "pins": {
+  "dsi": "uo1"
+ },
+ "stated_options": {},
+ "role": "controller, a DSI control unit: sends each dimming value the host posts as one forward frame on uo1, to the DSI bus through a non-inverting line driver",
+ "partner": "bench/dsi_ballast.py, a ballast's receiver written from Tridonic's DSI specification V2.0 (2001), sections 4.1 to 4.3.1 and 5.1; it must take every frame and ignore none",
+ "expected": [
+  "Data: 00",
+  "Level: 0%",
+  "Data: 01",
+  "Level: 0%",
+  "Data: 80",
+  "Level: 50%",
+  "Data: FF",
+  "Level: 100%",
+  "Data: 55",
+  "Level: 33%",
+  "Data: AA",
+  "Level: 66%",
+  "Data: 0F",
+  "Level: 5%",
+  "Data: F0",
+  "Level: 94%",
+  "Data: 7F",
+  "Level: 49%",
+  "Data: FE",
+  "Level: 99%",
+  "Data: 33",
+  "Level: 20%",
+  "Data: C9",
+  "Level: 78%"
+ ],
+ "records": {
+  "sim": {
+   "vcd": "flex/results/dsi/sim.vcd",
+   "command": "-l 4 -i flex/results/dsi/sim.vcd -P dsi:dsi=uo1:polarity=active-high -A dsi",
+   "exit": 0,
+   "verdict": "PASS",
+   "broken": [],
+   "decoded": [
+    "Data: 00",
+    "Level: 0%",
+    "Data: 01",
+    "Level: 0%",
+    "Data: 80",
+    "Level: 50%",
+    "Data: FF",
+    "Level: 100%",
+    "Data: 55",
+    "Level: 33%",
+    "Data: AA",
+    "Level: 66%",
+    "Data: 0F",
+    "Level: 5%",
+    "Data: F0",
+    "Level: 94%",
+    "Data: 7F",
+    "Level: 49%",
+    "Data: FE",
+    "Level: 99%",
+    "Data: 33",
+    "Level: 20%",
+    "Data: C9",
+    "Level: 78%"
+   ],
+   "classes": {
+    "bit": 108,
+    "startbit": 12,
+    "raw": 24,
+    "level": 12
+   }
+  },
+  "rtl": {
+   "vcd": "flex/results/dsi/rtl.vcd",
+   "command": "-l 4 -i flex/results/dsi/rtl.vcd -P dsi:dsi=uo1:polarity=active-high -A dsi",
+   "exit": 0,
+   "verdict": "PASS",
+   "broken": [],
+   "decoded": [
+    "Data: 00",
+    "Level: 0%",
+    "Data: 01",
+    "Level: 0%",
+    "Data: 80",
+    "Level: 50%",
+    "Data: FF",
+    "Level: 100%",
+    "Data: 55",
+    "Level: 33%",
+    "Data: AA",
+    "Level: 66%",
+    "Data: 0F",
+    "Level: 5%",
+    "Data: F0",
+    "Level: 94%",
+    "Data: 7F",
+    "Level: 49%",
+    "Data: FE",
+    "Level: 99%",
+    "Data: 33",
+    "Level: 20%",
+    "Data: C9",
+    "Level: 78%"
+   ],
+   "classes": {
+    "bit": 108,
+    "startbit": 12,
+    "raw": 24,
+    "level": 12
+   }
+  }
+ },
+ "broken": [],
+ "options": {
+  "polarity": "active-high"
+ },
+ "input_options": [],
+ "records_equal": true,
+ "complete": true,
+ "verdict": "PASS",
+ "line": "PASS dsi: sim, rtl (equal on every cycle), 24 content items as expected"
+}

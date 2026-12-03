@@ -1,0 +1,1 @@
+PASS dsi: sim, rtl (equal on every cycle), 24 content items as expected
