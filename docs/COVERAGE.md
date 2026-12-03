@@ -2,7 +2,8 @@
 
 Updated 2026-11-29: every run of section 2.4 and every program bench run again, on this RTL with the programs and
 benches of `c339fe9`, and then the SWIM, AVR PDI and NES benches that `8c037d3` added (sections 1, 2.2, 2.4, 3, 4
-and 5). Before that, 2026-11-27: a note on the SD and CAN benches (section 2.4), and the earlier list of planted
+and 5). The benches of the flexibility trial's three programs, added on 2026-12-03 with the RTL unchanged, are not
+in these runs; they ran on the RTL on their own ([flex/RESULTS.md](../flex/RESULTS.md)). Before that, 2026-11-27: a note on the SD and CAN benches (section 2.4), and the earlier list of planted
 bugs run again in full on this RTL (section 2.5); 2026-11-23: RKIND 3's decoder with its structural rule and keep
 test, and a reception of RKIND 3 that keeps the *p*, RGAIN and RACQ it started with (5.9.6); timed samples' RESYNC
 with RACQ (5.9.6); SMODE 2's end at the violating bit (5.9.7); and 2026-11-21: the half cycles (THALF, RKIND 3,
@@ -13,7 +14,7 @@ Three measures of how much of the chip the tests reach, all from one set of runs
 1. **Lockstep** (`verif/lockstep.py`): the RTL runs beside the cycle simulator `sim/sim.py`, and every state both can
    show is compared after every cycle.
 2. **Code coverage** (`verif/vlcov.py`): Verilator's line, branch and toggle coverage of `src/`, under that stimulus
-   and every program bench of `programs/check.py`.
+   and every program bench of `programs/check.py` but the flexibility trial's three.
 3. **Functional coverage** (`verif/fcov.py`): points taken from [ISA.md](ISA.md), counted on the `sim/sim.py` side
    of the lockstep runs.
 

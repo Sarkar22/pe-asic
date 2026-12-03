@@ -10,7 +10,7 @@ protocol documents. Python 3 standard library, plus `sigrok-cli`.
 From the repository root:
 
 ```
-python3 programs/sigrok/check.py            # every check on sim/sim.py: about 4 minutes on one core
+python3 programs/sigrok/check.py            # every check on sim/sim.py: about 8 minutes on one core
 python3 programs/sigrok/check.py can usb    # only the groups whose names contain one of the words
 python3 programs/sigrok/check.py --list     # the groups
 python3 programs/sigrok/check.py --rtl      # on the RTL through verif/rtl_chip.py, checked against sim/sim.py
@@ -55,7 +55,7 @@ python3 programs/sigrok/check.py --rtl      # on the RTL through verif/rtl_chip.
    so on. Where the stimulus plants a fault (a glitch, a low stop bit, a corrupted CRC, a wrong parity, an absent
    device), the fault must show, in its place.
 7. **The bench's own decoder**, where the bench has one for that bus (UART, SPI, I2C, WS2812, 1-Wire, DMX512, MDIO,
-   JTAG, SWD, USB, CAN, I2S, SD, SWIM), runs on the same record and must agree with sigrok.
+   JTAG, SWD, USB, CAN, I2S, SD, SWIM, DSI, DALI, S/PDIF), runs on the same record and must agree with sigrok.
 8. **Under `--rtl`** each scenario runs on the simulator first, then on the RTL, and the RTL's record, every pad and
    board level of every cycle, must equal the simulator's. The decode is of the RTL's record.
 9. **HDMI CEC's signal free time** (HDMI CEC 1.4, CEC 9.1) is measured on the record at every start bit that sigrok
@@ -68,14 +68,15 @@ with its VCD file, and does not fail. Any other difference fails.
 
 ## Results
 
-One run with `--rtl`, on the RTL of `src/` (unchanged since commit `04f143e`): **424 checks, 424 PASS**. 882 scenario
-runs (834 with sigrok, 36 of the CRC programs, 12 teeth) and 1,007 decodes by sigrok, one VCD file each, or a sigrok
-session file for SWIM (a run may decode several buses, or one window per packet). Of the 995 decodes of scenarios, 973
-are as the stimulus wants and 22 are known differences, listed below, on the simulator and on the RTL alike; the other
-12 are the teeth, all caught. In all 882 runs the RTL's record equals the simulator's, every pad and board level of
-every cycle: 354,169 changes over 101.2 million cycles in the runs with sigrok alone. The simulator pass alone is 255
-checks in 262 s; the `--rtl` run, which runs every scenario on both, takes 1,170 s, on one core. The CEC runs take 499 s
-of that: a CEC bit is 2.4 ms, 120,000 cycles.
+One run with `--rtl`, on the RTL of `src/` (unchanged since commit `04f143e`): **441 checks, 441 PASS**. 901 scenario
+runs (853 with sigrok, 36 of the CRC programs, 12 teeth) and 1,032 decodes by sigrok, one VCD file each, or a sigrok
+session file for SWIM (a run may decode several buses, or one window per packet). Of the 1,020 decodes of scenarios,
+998 are as the stimulus wants and 22 are known differences, listed below, on the simulator and on the RTL alike; the
+other 12 are the teeth, all caught. In all 901 runs the RTL's record equals the simulator's, every pad and board level
+of every cycle: 462,224 changes over 168.0 million cycles in the runs with sigrok alone. Under `--rtl` the DALI group
+also writes the simulator's record of its judged run, for `flex/judge.py`. The simulator pass alone is 266 checks in
+509 s; the `--rtl` run, which runs every scenario on both, takes 1,858 s, on one core. The CEC runs take 506 s of that:
+a CEC bit is 2.4 ms, 120,000 cycles.
 
 Per program: a run of an image with several programs counts for each program of its group, and each decode for the
 program whose bus it is (and for a memory load running beside it), so shared runs count more than once. Simulator
@@ -91,7 +92,7 @@ program appears in (bytes, events, frames).
 | `basic/uart_rx.s` | uart (baudrate=115200/1000000) | 22 | 394 items | 22 of 22 | 22 of 22 | 9 s |
 | `basic/uart_tx.s` | uart (baudrate=115200/1000000/4166667/9600/1526) | 39 | 217 items | 39 of 39 | 39 of 39 | 13 s |
 | `basic/ws2812.s` | rgb_led_ws281x | 10 | 850 items | 10 of 10 | 10 of 10 | 3 s |
-| `standard/cec.s` | cec | 6 | 183 frames | 21 of 21 | 21 of 21 | 499 s |
+| `standard/cec.s` | cec | 6 | 183 frames | 21 of 21 | 21 of 21 | 506 s |
 | `standard/crc16.s` | no decoder: binascii.crc_hqx | 16 | - | 16 of 16 | 16 of 16 | 0 s |
 | `standard/crc32.s` | no decoder: zlib.crc32 | 16 | - | 16 of 16 | 16 of 16 | 1 s |
 | `standard/crc8.s` | no decoder: catalogue check value 0xA1 | 4 | - | 4 of 4 | 4 of 4 | 0 s |
@@ -106,23 +107,25 @@ program appears in (bytes, events, frames).
 | `standard/reflex.s` | no decoder: a reaction time, not a protocol | 0 | - | - | - | 0 s |
 | `standard/spi.s` | spi (cpol=0/1 cpha=0/1) | 51 | 108 items | 51 of 51 | 51 of 51 | 2 s |
 | `standard/uart_rx.s` | uart (baudrate=115200/1000000/500000) | 12 | 42 items | 12 of 12 | 12 of 12 | 2 s |
-| `standard/uart_tx.s` | uart (baudrate=115200/9600/4166667/3846154) | 19 | 45 items | 19 of 19 | 19 of 19 | 5 s |
+| `standard/uart_tx.s` | uart (baudrate=115200/9600/4166667/3846154) | 19 | 45 items | 19 of 19 | 19 of 19 | 6 s |
 | `standard/ws2812.s` | rgb_led_ws281x | 4 | 32 bits | 4 of 4 | 4 of 4 | 1 s |
 | `trimmed/i2c.s` | i2c > eeprom24xx | 12 | 234 items | 12 of 12 | 12 of 12 | 7 s |
 | `trimmed/uart_rx.s` | uart (baudrate=115200/1000000/500000) | 9 | 35 items | 9 of 9 | 9 of 9 | 1 s |
 | `trimmed/uart_tx.s` | uart (baudrate=115200/3846154) | 9 | 34 items | 9 of 9 | 9 of 9 | 1 s |
+| `extra/dali.s` | dali (polarity=active-high) | 4 | 178 items | 8 of 8 | 8 of 8 | 477 s |
+| `extra/dsi_ctl.s` | dsi (polarity=active-high) | 2 | 14 frames | 2 of 2 | 2 of 2 | 158 s |
 | `extra/i2c.s` | i2c > eeprom24xx | 11 | 213 events | 11 of 11 | 11 of 11 | 7 s |
-| `extra/lin.s` | uart (baudrate=22327/19201/16843) > lin | 6 | 180 events | 6 of 6 | 6 of 6 | 65 s |
-| `extra/nec_tx.s` | ir_nec (polarity=active-high cd_freq=38000) | 2 | 10 fields | 2 of 2 | 2 of 2 | 71 s |
-| `extra/nes_console.s` | spi (cpol=1 cpha=0 cs_polarity=active-low) > nes_gamepad | 5 | 16 frames | 5 of 5 | 5 of 5 | 73 s |
+| `extra/lin.s` | uart (baudrate=22327/19201/16843) > lin | 6 | 180 events | 6 of 6 | 6 of 6 | 66 s |
+| `extra/nec_tx.s` | ir_nec (polarity=active-high cd_freq=38000) | 2 | 10 fields | 2 of 2 | 2 of 2 | 72 s |
+| `extra/nes_console.s` | spi (cpol=1 cpha=0 cs_polarity=active-low) > nes_gamepad | 5 | 16 frames | 5 of 5 | 5 of 5 | 75 s |
 | `extra/nes_pad.s` | spi (cpol=1 cpha=0 cs_polarity=active-low) > nes_gamepad | 8 | 33 frames | 8 of 8 | 8 of 8 | 6 s |
 | `extra/parallel.s` | parallel (clock_edge=rising) | 12 | 84 bytes | 12 of 12 | 12 of 12 | 1 s |
-| `extra/spi_target.s` | spi (cpol=0 cpha=0) | 36 | 432 bytes | 36 of 36 | 36 of 36 | 5 s |
-| `extra/swd.s` | swd | 12 | 48 events | 12 of 12 | 12 of 12 | 5 s |
+| `extra/spi_target.s` | spi (cpol=0 cpha=0) | 36 | 432 bytes | 36 of 36 | 36 of 36 | 6 s |
+| `extra/swd.s` | swd | 12 | 48 events | 12 of 12 | 12 of 12 | 6 s |
 | `advanced/avr_pdi.s` | avr_pdi | 9 | 152 commands | 10 of 10 | 10 of 10 | 3 s |
-| `advanced/can.s` | can (nominal_bitrate=500000/497512/502513/495050/505051/490196/510204 sample_point=75.0) | 39 | 727 frames | 39 of 39 | 39 of 39 | 14 s |
+| `advanced/can.s` | can (nominal_bitrate=500000/497512/502513/495050/505051/490196/510204 sample_point=75.0) | 39 | 727 frames | 39 of 39 | 39 of 39 | 15 s |
 | `advanced/can_unit.s` | can (nominal_bitrate=500000/1000000 sample_point=75.0) | 28 | 447 frames | 28 of 28 | 28 of 28 | 11 s |
-| `advanced/dmx_rx.s` | dmx512 | 13 | 2172 slots | 33 of 33 | 33 of 33 | 54 s |
+| `advanced/dmx_rx.s` | dmx512 | 13 | 2172 slots | 33 of 33 | 33 of 33 | 55 s |
 | `advanced/dmx_tx.s` | dmx512 | 10 | 795 slots | 28 of 28 | 28 of 28 | 23 s |
 | `advanced/i2c_fp.s` | i2c | 15 | 525 events | 15 of 15 | 15 of 15 | 1 s |
 | `advanced/i2c_tgt.s` | i2c | 15 | 525 events | 15 of 15 | 15 of 15 | 4 s |
@@ -133,15 +136,16 @@ program appears in (bytes, events, frames).
 | `advanced/mdio_phy.s` | mdio | 11 | 55 frames | 11 of 11 | 11 of 11 | 4 s |
 | `advanced/mdio_sta.s` | mdio | 12 | 48 frames | 12 of 12 | 12 of 12 | 4 s |
 | `advanced/ow_unit.s` | onewire_link > onewire_network | 10 | 40 events | 10 of 10 | 10 of 10 | 53 s |
-| `advanced/ps2_dev.s` | ps2 | 15 | 64 frames | 32 of 32 | 32 of 32 | 42 s |
-| `advanced/sd_unit.s` | sdcard_sd | 11 | 302 tokens | 11 of 11 | 11 of 11 | 13 s |
+| `advanced/ps2_dev.s` | ps2 | 15 | 64 frames | 32 of 32 | 32 of 32 | 43 s |
+| `advanced/sd_unit.s` | sdcard_sd | 11 | 302 tokens | 11 of 11 | 11 of 11 | 14 s |
+| `advanced/spdif_tx.s` | spdif | 13 | 2330 subframes | 15 of 15 | 15 of 15 | 34 s |
 | `advanced/spi_unit.s` | spi (cpol=0/1 cpha=0/1) | 16 | 496 bytes | 16 of 16 | 16 of 16 | 1 s |
 | `advanced/swd.s` | swd | 16 | 420 events | 16 of 16 | 16 of 16 | 7 s |
 | `advanced/swim.s` | swim | 10 | 709 tokens | 10 of 10 | 10 of 10 | 37 s |
 | `advanced/uart_bypass.s` | uart (baudrate=3125000/1000000/115207) | 22 | 276 bytes | 44 of 44 | 44 of 44 | 3 s |
-| `advanced/uart_par_unit.s` | uart (baudrate=1000000/115207/8333333 parity=even/odd) | 8 | 154 bytes | 8 of 8 | 8 of 8 | 2 s |
+| `advanced/uart_par_unit.s` | uart (baudrate=1000000/115207/8333333 parity=even/odd) | 8 | 154 bytes | 8 of 8 | 8 of 8 | 3 s |
 | `advanced/usb_dev.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 9 | 73 packets | 9 of 9 | 9 of 9 | 2 s |
-| `advanced/usb_enum.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) > usb_request; usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 15 | 1008 packets | 15 of 15 | 15 of 15 | 44 s |
+| `advanced/usb_enum.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) > usb_request; usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 15 | 1008 packets | 15 of 15 | 15 of 15 | 46 s |
 | `advanced/usb_rx.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 9 | 51 packets | 9 of 9 | 9 of 9 | 1 s |
 | `advanced/usb_tx.s` | usb_signalling (signalling=low-speed) > usb_packet (signalling=low-speed) | 15 | 15 packets | 15 of 15 | 15 of 15 | 1 s |
 | `advanced/ws2812_unit.s` | rgb_led_ws281x | 7 | 1050 LEDs | 7 of 7 | 7 of 7 | 5 s |
@@ -241,6 +245,19 @@ either goes round it, as listed here, or reports the run as a known difference.
 - `spi`: it has no setup or hold check, and in a record where a line moves in the same cycle as the sampling edge
   it reads the new level, so a program that moves MOSI on the sampling edge decodes as if right (the bench's
   decoder catches that one by its setup time).
+- `dsi`: with its default polarity, active-high, it takes the record's first sample as an edge and spends that
+  edge's frame finding nothing, so a first frame whose first edge comes less than 2.5 of its half bits (2.08 ms)
+  after the record starts is lost; `extra/dsi_ctl.s` starts its first frame 8.75 ms in. It judges neither the bit
+  times nor the stop bits, which the bench's checker judges, and prints `Data` and `Level` only for a frame of a
+  start bit and 8 bits, DSI's one frame.
+- `dali`: with `polarity` active-high, needed on both pins of the transceiver `extra/dali.s` drives, it loses a first
+  frame that starts within 1.5 Te (0.625 ms) of the record's first sample; the program waits for 26 Te of idle bus
+  before its first frame. It reports no errors, so the expected items carry the check.
+- `spdif`: 0.5.3's decoder times its first pulse from the record's first sample (the pool's commit `71f4514` skips two
+  edges instead), so each stream of `advanced/spdif_tx.s` is decoded in a window that starts one cycle before its
+  first transition. It spends the first subframe finding its pulse widths and decodes each bit at the edge after it,
+  so the expected subframes run from the second sent to the one before the last; it checks neither parity nor
+  channel status, so P and C are compared with the stimulus.
 - `uart` reports a framing error on a LIN break's null character; that is part of the break.
 - `swim`: it reads its sample rate when the session starts, which sigrok-cli 0.7.2 knows then for a session file but
   not for a VCD file, so on a VCD file it stops with "no attribute 'samplerate'". `advanced/swim.s`'s runs are

@@ -3,7 +3,8 @@
 This is my entry to Jane Street's protocol emulator ASIC competition, built for Tiny Tapeout's IHP SG13CMOS5L
 shuttle. This document explains how I designed it and how it was verified.
 
-This version describes commit `d4b5b05` (2026-11-29). Every number comes from a document or a command in this
+This version describes the chip frozen at the tag `hw-freeze` (commit `34547b5`, 2026-12-02, with the RTL of
+`d4b5b05`) and the flexibility trial's results of 2026-12-03. Every number comes from a document or a command in this
 repository, or from the outside document named beside it, and its source is given where the number first appears.
 [STATUS.md](STATUS.md) and [COVERAGE.md](COVERAGE.md) hold the newest figures.
 
@@ -167,13 +168,14 @@ The same pattern gives the other protocols: an SPI controller is a shift and two
 I2C controller drives open-drain pins and waits for the clock line to rise, which is how it allows clock stretching.
 One instruction every 4 cycles sets the limits: a UART can send at 12 cycles per bit (4.17 Mbaud at 50 MHz), an SPI
 controller at a half period of 9 cycles (2.78 MHz), and low-speed USB in firmware needs exactly 33 cycles per bit,
-which is why the clock is 50 MHz (ISA section 7.4). Faster line codes go through the shift units. 66 programs for 27
+which is why the clock is 50 MHz (ISA section 7.4). Faster line codes go through the shift units. 69 programs for 30
 protocols are in [`programs/`](../programs/README.md), and the [protocol table](../README.md#protocols) gives each
 protocol's role, speed at 50 MHz and checks. They run from 7 words (8-bit parallel capture) to 493 (a low-speed USB
 device that a host enumerates and configures, on three threads and their shift units). Trimmed versions of four of them,
 UART send, UART receive, SPI and a full I2C controller, fit together in 128 words (ISA section 11.1). Programs for three
 protocols, SWIM, AVR PDI and the NES gamepad, were first written on 2026-10-31 from the specification's text alone
-(section 6.7).
+(section 6.7). Three more, DSI, DALI and S/PDIF, were written after the hardware froze, for the protocols a public
+random draw picked, and pass the trial's published judge (section 6.7).
 
 ### 1.4 Taking over a line in flight
 
@@ -358,6 +360,8 @@ core.
 | 15 | 2026-11-27 | Half-duplex 10BASE-T with collision handling (CSMA/CD); USB's standard requests, configuration included | `b873718` |
 | 16 | 2026-11-28 | 802.3's link integrity test and jabber function; the demo board's host, tested at the pins | `a2a1156`, `c339fe9` |
 | 17 | 2026-11-29 | Outside parsers for 10BASE-T and USB; Tiny Tapeout's action pinned by commit; the trial's judging rules and predictions; the SWIM, AVR PDI and NES gamepad programs | `06956c3` to `d4b5b05` |
+| 18 | 2026-12-02 | This write-up; the trial's judge; the hardware freeze, tagged `hw-freeze`; the draw moved to an earlier round | `34547b5`, `a3bedff`, `ab4cc2b` |
+| 19 | 2026-12-03 | The draw; firmware for the three drawn protocols, judged ([flex/RESULTS.md](../flex/RESULTS.md)) | `497f06a` (the draw) |
 
 The git history up to 2026-11-05 was squashed into seven commits, so [DECISIONS.md](DECISIONS.md) is the record of
 the steps between them, each with its date and reason.
@@ -399,12 +403,12 @@ flowchart TB
 
 | # | Layer | What it checks | Size | Planted bugs caught |
 |---|---|---|---|---|
-| 1 | Simulator against simulator, `sim/compare.py` | The specification's own consistency | Every program three ways, 300 random images and 400 aimed at the half cycles, RKIND 3 and CAN: 898 runs, 5,784,000 cycles; the RTL against each simulator when the shift units were added (section 3.1) | 4 of 4 changes planted in a copy of the document: each makes the simulator that follows it stand apart; and an independent re-check's own, caught (section 7) |
+| 1 | Simulator against simulator, `sim/compare.py` | The specification's own consistency | Every program three ways, 300 random images and 400 aimed at the half cycles, RKIND 3 and CAN: 907 runs, 5,856,000 cycles; the RTL against each simulator when the shift units were added (section 3.1) | 4 of 4 changes planted in a copy of the document: each makes the simulator that follows it stand apart; and an independent re-check's own, caught (section 7) |
 | 2 | Lockstep, `verif/lockstep.py` | The RTL against `sim/sim.py`, every named state, every cycle | 9,951 images (62,970,000 cycles) and 2,708 scripted corner cases; and 17,608 images (112.7 million cycles) on fresh seeds | 126 of 129; the 3 missed are equivalent within the specification |
 | 3 | cocotb, `test/` | Behaviour at the pins from reset, over the real SPI link, driven also by the demo board's host library | 55 tests; at RTL 54 pass and 1 is skipped, on Icarus 12.0 and 13.0 | 50 of 81 in the core; 31 of 31 in the units' wiring; 5 of 5 in the link's timing, one only after a fix to the test that drives the host library; and an independent re-check's own, all caught (section 7) |
 | 4 | Gate level, `test/` | The synthesized netlist against the RTL, pin by pin | 54 of 55 pass and one is skipped, in gds run 46302192600 of `d4b5b05`, on the submitted netlist; `LOCK_GATES=yes` runs the skipped one there too | Not measured separately |
-| 5 | Program benches, `programs/check.py` | Each program against device models and the protocol's timing rules | 66 programs, 1,190 checks | 26 of 27 in the first programs; for each later piece of work, the count and every miss in [STATUS.md](STATUS.md) |
-| 6 | sigrok, `programs/sigrok/` | Each program's bus, decoded by independent decoders | 52 programs; 255 checks on the simulator, 424 on the RTL | 12, all caught; and an independent re-check's own, all caught (section 7) |
+| 5 | Program benches, `programs/check.py` | Each program against device models and the protocol's timing rules | 69 programs, 1,337 checks | 26 of 27 in the first programs; for each later piece of work, the count and every miss in [STATUS.md](STATUS.md) |
+| 6 | sigrok, `programs/sigrok/` | Each program's bus, decoded by independent decoders | 55 programs; 266 checks on the simulator, 441 on the RTL | 12, all caught; and an independent re-check's own, all caught (section 7) |
 | 7 | Formal, `formal/` | Safety and timing properties for every reachable state | 12 properties, among them 114 isolation rules, 4,053 reset bits and RKIND 3's decoder against its code | 32 of 32; and an independent re-check's own, all caught (section 7) |
 | 8 | Equivalence, `formal/chip.eqy` | The synthesis output and the final netlist against the RTL, by proof | 125 of 125 pieces proved on each | 12 of 12 netlist bugs, at least one for each rule; and an independent re-check's own, caught |
 | 9 | Coverage, `verif/coverage.sh` | How much of the RTL and the specification the tests reach | Line 312 of 313, branch 660 of 688, toggle 98.2%, functional 909 of 917 | Does not apply: it measures reach |
@@ -420,7 +424,7 @@ Sources: [COVERAGE.md](COVERAGE.md), [STATUS.md](STATUS.md), [formal/README.md](
 The three simulators of section 2.2 ran every program of section 11.2 and were compared on every cycle. When the
 shift units were added, the RTL of the whole chip was also compared with each of the three, with no difference.
 Today [`sim/compare.py`](../sim/compare.py) runs every program three ways, 300 random images and 400 aimed at the half
-cycles, RKIND 3 (100 with real FCSs) and CAN, and the three simulators agree on every cycle: 898 runs, 5,784,000
+cycles, RKIND 3 (100 with real FCSs) and CAN, and the three simulators agree on every cycle: 907 runs, 5,856,000
 cycles. Its `--doc` option runs two of them on a changed copy of the document, so a reader can change a code block
 and watch the simulator that follows it stand apart. Two more checks keep the document honest:
 [`sim/claims.py`](../sim/claims.py) checks 240 statements the document makes about its own tables and examples, and
@@ -490,7 +494,7 @@ old one missed.
 
 ### 3.4 The program benches
 
-[`programs/check.py`](../programs/README.md) runs all 66 programs on `sim/sim.py`: 1,190 checks in about 45 minutes
+[`programs/check.py`](../programs/README.md) runs all 69 programs on `sim/sim.py`: 1,337 checks in about 55 minutes
 with 4 cores, standard library only. Device models react to pad levels only, on a board model with wired-AND buses
 and pull-ups, and some add rise time, skew, jitter or clock error. Timing limits come from the protocol documents, such
 as UM10204 for I2C and IEEE 1149.1 for JTAG. Many checks run a program on every thread and at all four alignments of its
@@ -511,7 +515,8 @@ Some checkers were written from their standards first: the first 10BASE-T and US
 the checker of 802.3's link integrity test and jabber function, before either 10BASE-T program had them; and the
 checkers of SWIM, AVR PDI and the NES gamepad, from ST's UM0470, the PDI chapter of the XMEGA AU manual and TI's
 CD4021B data sheet, before those programs were ported, with some rules changed after the port, each change named in
-its checker (the console's own timing has no first-hand public document, so a secondary source is named for it).
+its checker (the console's own timing has no first-hand public document, so a secondary source is named for it);
+and the checkers of DSI, DALI and S/PDIF, the flexibility trial's three, before any of their firmware.
 Most device models and decoders were written alongside the firmware, so a misreading shared by both would not show.
 That is what the next layer is for.
 
@@ -519,11 +524,11 @@ That is what the next layer is for.
 
 [`programs/sigrok/`](../programs/sigrok/README.md) records each bench scenario as a logic analyzer on the board would
 see it, writes a VCD file and decodes it with the protocol decoders of [sigrok](https://sigrok.org/), which other
-people wrote from the protocol documents. 52 of the 66 programs have a decoder there. The expected payload comes
+people wrote from the protocol documents. 55 of the 69 programs have a decoder there. The expected payload comes
 from the stimulus, not from the bench's decoder, and sigrok's error annotations fail a run. Under `--rtl` each
 scenario runs on the simulator and on the RTL, and the RTL's record must equal the simulator's on every pad and
-board level of every cycle. In every run it did: 882 runs, with 101.2 million cycles and 354,169 line changes in
-the 834 that sigrok decodes. 255 checks pass on the simulator and 424 on the RTL. Twelve broken copies of programs,
+board level of every cycle. In every run it did: 901 runs, with 168.0 million cycles and 462,224 line changes in
+the 853 that sigrok decodes. 266 checks pass on the simulator and 441 on the RTL. Twelve broken copies of programs,
 such as a UART 6% slow or a CAN CRC with the wrong polynomial, are all caught. It found two firmware bugs and a
 bench bug (section 5).
 
@@ -634,10 +639,11 @@ On that clone's own netlist the gate-level tests gave every test the same result
 ### 3.9 Continuous integration
 
 Every push runs seven workflows on GitHub: `gds` (the flow, TT's precheck, the gate-level tests and the viewer),
-`test` (the RTL tests on Ubuntu's Icarus 12.0), `programs` (the host library's own tests, then 1,189 bench checks,
+`test` (the RTL tests on Ubuntu's Icarus 12.0), `programs` (the host library's own tests, then 1,336 bench checks,
 one fewer than locally since the runner has no sigrok-cli for one USB checker test, then `sim/claims.py` and
-`sim/compare.py`), `sigrok` (the sigrok checks on the simulator), `lockstep` (a share of the lockstep runs, the
-half-cycle, RKIND 3, FCS and CAN images among them, and all the corner cases, on Verilator 5.046 pinned by digest),
+`sim/compare.py`), `sigrok` (the sigrok checks on the simulator, and the trial judge's tests), `lockstep` (a share of
+the lockstep runs, the half-cycle, RKIND 3, FCS and CAN images among them, and all the corner cases, on Verilator
+5.046 pinned by digest),
 `parsers` (the outside parsers on the simulator) and `docs`. Another, `setup`, runs when the setup script changes: it
 installs every pinned tool on a fresh runner and runs the tests. The local runs are the full versions of the same
 commands.
@@ -790,7 +796,7 @@ decoder written beside the firmware.
    form. 22 decodes are known differences of this kind, each listed with its reason in
    [programs/sigrok/README.md](../programs/sigrok/README.md).
 
-**What it gave.** Three findings the benches had missed (section 5, rows 1, 2 and 4), on 52 of 66 programs. Where
+**What it gave.** Three findings the benches had missed (section 5, rows 1, 2 and 4), on 55 of 69 programs. Where
 no decoder exists, as for 10BASE-T, the same idea works with an outside packet library (section 3.5).
 
 ### 6.4 Planted bugs measure each checker
@@ -856,7 +862,7 @@ carries its reason).
 ### 6.7 A flexibility trial drawn after the freeze
 
 **What.** A chip meant to learn new protocols should be tested on protocols I did not choose. So I fixed the pool
-before the hardware freezes, in [`flex/`](../flex/README.md), and left the choice to a public random number that
+before the hardware froze, in [`flex/`](../flex/README.md), and left the choice to a public random number that
 nobody can know in advance.
 
 **How.**
@@ -893,7 +899,35 @@ nobody can know in advance.
    the riskiest part and my estimate of the chance that it passes, written before the draw. They rest on the
    protocols' public documents, each decoder's code, public captures of real devices, and records written straight
    from the documents for 15 of the decoders and run through the rules as written and with planted faults; for 12
-   of them the records' timing was also varied. Each result will be published next to its prediction.
+   of them the records' timing was also varied. Each result is published next to its prediction.
+
+**Result.** The round came out at 01:53:09 UTC on 2026-12-03 and drew DSI, DALI and S/PDIF. Firmware for all
+three was written that day on the frozen hardware, from each protocol's public documents, with a checker written from
+those documents before any of its firmware, and the hours logged. All three pass the published judge on the simulator
+and on the frozen RTL, and none needed a change to the RTL ([flex/RESULTS.md](../flex/RESULTS.md); the statements,
+pin records and verdicts are in [`flex/results/`](../flex/results)):
+
+| Protocol | Role and rate | Program | My estimate | `judge.py` |
+|---|---|---|---|---|
+| DSI | Control unit, 600 bit/s, by Tridonic's DSI specification V2.0 | `extra/dsi_ctl.s`, 23 words, firmware alone | 0.90 | PASS, 24 content items |
+| DALI | Control device through an isolated transceiver, 1200 bit/s, by Microchip AN1465 | `extra/dali.s`, 64 words, firmware alone | 0.95 | PASS, 73 content items |
+| S/PDIF | Transmitter, 24-bit stereo at 22.05 kHz, and at 32, 44.1 and 48 kHz | `advanced/spdif_tx.s`, 138 words, on a shift unit | 0.88 | PASS, 386 content items |
+
+The riskiest point I had named for each went this way. DSI's public descriptions disagree on its frame, but Tridonic's
+own specification turned out to be public, and it agrees with the decoder and with a real controller's capture. DALI's
+decoder does lose a first frame that starts within 0.6 ms of the record, and the program waits 26 Te (10.8 ms) of idle
+bus before its first frame. S/PDIF's feeding thread needs about 74 of its 283 instruction slots in each subframe, and
+the program keeps up to 56 kHz.
+
+The judge sees less than the benches do. The DSI and S/PDIF decoders judge neither DSI's bit times and stop bits nor
+S/PDIF's rate, so the checkers carry those limits, and the programs meet them. An independent check of each result
+planted 43 bugs in the programs and their partner models; the benches caught 33 at first, and each of the other 10 led
+to a new bench row, which catches it when it is planted again. Two findings are published with the results. S/PDIF's
+edges sit on the 20 ns cycle grid, up to 0.028 unit intervals from the ideal at 22.05 kHz: over the 0.025 that EBU Tech
+3250-E asks of a professional transmitter, and well inside what a receiver takes. And while looking up S/PDIF's
+documents, its author consulted my unpublished notes on it from before the draw; every choice the program takes from
+them is also in PREDICTIONS.md, published before the draw, but rule 4 asks for public documents only, so the deviation
+is listed with the result.
 
 **A first trial, on the document.** On 2026-10-31, firmware was written for three protocols the design had not been
 written for: SWIM (the STM8's single-wire debug interface), AVR PDI (the XMEGA's programming interface) and the NES
@@ -928,7 +962,8 @@ end that takes USB's dribble bits. And with no hardware to try the chip on befor
 everything else to be checked as rigorously as it could be, which brought the outside parsers and the clean-clone
 rebuild.
 
-The programs for the three protocols of section 6.7 were first written on 2026-10-31 by a fresh assistant session that
+The programs of section 6.7's first trial, for SWIM, AVR PDI and the NES gamepad, were first written on 2026-10-31
+by a fresh assistant session that
 had only sections 1 to 11 of the specification, a short README, an assembler and a simulator, the protocols' published
 manuals and project notes that say no more about the design than section 1 does. A second session then tried to
 refute that work: it confirmed that all three ran at their real rates in simulation and corrected some of the first
@@ -992,26 +1027,27 @@ What is not verified:
    process yet.
 8. **Builds with a `CUT_` option** of `pe_shift.sv` are not measured, and the 128-word latch-array memory the
    specification allows is not built.
+9. **The flexibility trial's programs** have the limits [flex/RESULTS.md](../flex/RESULTS.md) lists: DSI's forward
+   channel only, its back channel being analog; one DALI control device on its bus, with no collision detection,
+   and the host sending twice each command that must come twice; S/PDIF from a looped 64-frame table, up to
+   48 kHz, with its edges on the cycle grid. The judge judges timing only as far as each decoder does, so the
+   protocols' timing rests on the benches' checkers.
 
 What comes next:
 
-1. **The hardware freeze** on 2026-12-02, tagged `hw-freeze`, with the trial's judging rules and predictions public
-   before it.
-2. **The flexibility draw** from drand round 34486475, at 2026-12-03 01:53:09 UTC, then firmware for the three
-   drawn protocols, each result judged by the published rules and published next to its prediction.
-3. **Submission** on 2027-01-13.
+1. **Submission** on 2027-01-13.
 
 ## Appendix: reproduce the results
 
 | # | What | Command | Time |
 |---|---|---|---|
-| 1 | Install the pinned tools, run the program checks and RTL tests | `scripts/setup.sh` | about 55 min: a minute or two to install, then rows 5 and 8 |
+| 1 | Install the pinned tools, run the program checks and RTL tests | `scripts/setup.sh` | about 65 min: a minute or two to install, then rows 5 and 8 |
 | 2 | Run a program on the simulator | `python3 sim/example.py` | seconds |
 | 3 | The three simulators side by side, every cycle | `python3 sim/compare.py --jobs 4` | about 90 s |
 | 4 | The document's claims about itself | `python3 sim/claims.py` | 17 s |
-| 5 | Every program bench | `python3 programs/check.py` | about 45 min, 4 cores |
+| 5 | Every program bench | `python3 programs/check.py` | about 55 min, 4 cores |
 | 6 | The bypass demo: its bench; its pin-level test | `python3 programs/check.py bypass`; `cd test && make -B COCOTB_TEST_FILTER=test_bypass_override` | 11 s; under 2 min |
-| 7 | sigrok checks on the simulator; on the RTL too | `python3 programs/sigrok/check.py`; add `--rtl` | 262 s; 1,170 s |
+| 7 | sigrok checks on the simulator; on the RTL too | `python3 programs/sigrok/check.py`; add `--rtl` | 509 s; 1,858 s |
 | 8 | Pin-level tests at RTL; at gate level | `cd test && make`; `make GATES=yes` with a netlist, plus `LOCK_GATES=yes` for the lockstep test | about 7 min; 49 min at gate level |
 | 9 | One lockstep run | `make -C verif JOBS=8`, then `python3 verif/lockstep.py --gen chips --images 200` | 10 s |
 | 10 | Every lockstep run, coverage and reports | `verif/coverage.sh OUT` | 36 min for the lockstep runs and at least 163 min for the benches, with 4 threads ([COVERAGE.md](COVERAGE.md) section 1) |
@@ -1021,6 +1057,7 @@ What comes next:
 | 14 | A local chip build | `scripts/setup.sh --harden`, then the TT flow from a shell with `~/ttsetup/env.sh` | 51.5 min from a fresh clone with 8 threads; the same flow takes 2 h 38 min to 3 h 44 min on GitHub's runner ([STATUS.md](STATUS.md)) |
 | 15 | The demo board's host library | `python3 host/test_host.py` | seconds |
 | 16 | The outside parsers, on the simulator; on the RTL too | `python3 -m pip install --require-hashes --no-deps --only-binary :all: -r programs/parsers/requirements.txt`, then `python3 programs/parsers/check.py`; add `--rtl` | about a minute; under 2 min |
+| 17 | The flexibility trial's verdicts, from the published records | `python3 flex/judge.py dsi flex/results/dsi/statement.json --vcd sim=flex/results/dsi/sim.vcd --vcd rtl=flex/results/dsi/rtl.vcd`, and the same for `dali` and `spdif` ([flex/RESULTS.md](../flex/RESULTS.md)) | seconds to a minute each |
 
 Every command above runs on open-source tools, among them Python 3, cocotb, Icarus Verilog, Verilator, sigrok-cli,
 Yosys, SymbiYosys, EQY, bitwuzla, LibreLane, OpenROAD and KLayout.

@@ -8,7 +8,7 @@ A Tiny Tapeout design for IHP SG13CMOS5L that emulates digital protocols after f
 - [Write-up: how it was designed and verified](docs/WRITEUP.md)
 - [Instruction set: the full specification](docs/ISA.md)
 - [Simulator and assembler: run a program in Python](sim/README.md)
-- [Protocol programs: 66 programs and the benches that check them](programs/README.md)
+- [Protocol programs: 69 programs and the benches that check them](programs/README.md)
 - [Host for the demo board: the link from MicroPython, and a first power-on test](host/README.md)
 - [Protocols: what the chip speaks, and how](#protocols)
 - [Architecture of the RTL and how to run the tests](docs/ARCHITECTURE.md)
@@ -16,10 +16,11 @@ A Tiny Tapeout design for IHP SG13CMOS5L that emulates digital protocols after f
 - [Decisions and why](docs/DECISIONS.md)
 - [How AI tools were used](docs/AI_USE.md)
 - [Flexibility trial: the protocol pool and the draw](flex/README.md)
+- [Flexibility trial results: DSI, DALI and S/PDIF, drawn after the hardware froze](flex/RESULTS.md)
 
 ## Protocols
 
-Each protocol below runs as one or more programs in [`programs/`](programs/README.md) ([ISA.md](docs/ISA.md) section 11.2 has a row for each program; the two identical UART transmitters share one). Speeds are at 50 MHz, from section 7.4 and the programs' rows in section 11.2. "How" says what carries the protocol: firmware alone, firmware with a thread's shift unit (section 5.9), or a bypass lane (section 5.8). The benches are in `programs/bench/` and run on the simulator with `programs/check.py`; every bench also runs with the RTL in place of the simulator under `verif/coverage.sh` ([COVERAGE.md](docs/COVERAGE.md)). `programs/sigrok/check.py` decodes each bus with sigrok's decoders, on the simulator and, with `--rtl`, on the RTL, whose pads must equal the simulator's on every cycle. `programs/parsers/check.py` reads the 10BASE-T and USB traffic with outside libraries (dpkt, usb-protocol, crccheck). The cocotb tests in `test/` run at RTL and on the gate-level netlist.
+Each protocol below runs as one or more programs in [`programs/`](programs/README.md) ([ISA.md](docs/ISA.md) section 11.2 has a row for each program; the two identical UART transmitters share one). Speeds are at 50 MHz, from section 7.4 and the programs' rows in section 11.2. "How" says what carries the protocol: firmware alone, firmware with a thread's shift unit (section 5.9), or a bypass lane (section 5.8). The benches are in `programs/bench/` and run on the simulator with `programs/check.py`; every bench but the flexibility trial's three also runs with the RTL in place of the simulator under `verif/coverage.sh` ([COVERAGE.md](docs/COVERAGE.md)); for those three, `programs/sigrok/check.py --rtl` runs their sigrok scenarios on the RTL, and `programs/bench/spdif.py --rtl` the whole S/PDIF bench. `programs/sigrok/check.py` decodes each bus with sigrok's decoders, on the simulator and, with `--rtl`, on the RTL, whose pads must equal the simulator's on every cycle. `programs/parsers/check.py` reads the 10BASE-T and USB traffic with outside libraries (dpkt, usb-protocol, crccheck). The cocotb tests in `test/` run at RTL and on the gate-level netlist.
 
 | Protocol | Role | Speed at 50 MHz | How | Programs | Checked by |
 |---|---|---|---|---|---|
@@ -50,12 +51,15 @@ Each protocol below runs as one or more programs in [`programs/`](programs/READM
 | SWIM (STM8) | Host | Low speed 362 kbit/s and high speed 794 kbit/s, on the target's 8 MHz SWIM clock | Firmware, on an open-drain pin | `advanced/swim.s` | Bench `swim.py`, judged by `swim_check.py`; sigrok `swim` |
 | AVR PDI (ATxmega) | Programmer: the physical layer, the host sending the instructions | 4.17 MHz (half period 6) | Firmware | `advanced/avr_pdi.s` | Bench `avr_pdi.py`, judged by `pdi_check.py`; sigrok `avr_pdi` |
 | NES gamepad | Console, and pad (the pad's CD4021B) | Console: 83 kHz clock, 60 Hz frames; pad: clocks to 2.08 MHz | Firmware | `extra/nes_console.s`, `extra/nes_pad.s` | Bench `nes.py`, judged by `nes_check.py`; sigrok `spi`, `nes_gamepad` |
+| DSI (Tridonic's Digital Serial Interface) | Control unit: sends a dimming value in each forward frame | 600 bit/s (1,200 transmission bits a second, 41,667 cycles each) | Firmware | `extra/dsi_ctl.s` | Bench `dsi.py`, judged by `dsi_check.py`; sigrok `dsi`; the flexibility trial's judge ([flex/RESULTS.md](flex/RESULTS.md)) |
+| DALI | Control device: sends forward frames, reads the control gear's backward frames | 1200 bit/s (Te 20,833 cycles) | Firmware, through an isolated transceiver | `extra/dali.s` | Bench `dali.py`, judged by `dali_check.py`; sigrok `dali`; the flexibility trial's judge ([flex/RESULTS.md](flex/RESULTS.md)) |
+| S/PDIF (IEC 60958, consumer format) | Transmitter: 24-bit stereo with a channel status block | 22.05 kHz (1.4112 Mbit/s); 32, 44.1 and 48 kHz (3.072 Mbit/s) with TPER and TFRAC changed and a block that declares the rate | Shift unit: toggle coding makes the biphase-mark bits and the preambles, and the CRC register each parity bit's second half | `advanced/spdif_tx.s` | Bench `spdif.py`, judged by `spdif_check.py` and received by `spdif_rx.py`; sigrok `spdif`; the flexibility trial's judge ([flex/RESULTS.md](flex/RESULTS.md)) |
 
 The other seven programs are not protocols: `standard/crc8.s`, `standard/crc16.s`, `standard/crc32.s` and `advanced/crc_unit.s` compute CRCs, checked against standard libraries and catalogue values; `standard/reflex.s` is a reaction test; `basic/memhog.s` and `standard/memstress.s` load memory beside other programs. The units also decode biphase mark and differential Manchester, which `test_unit_rdiff` checks at the pins; no program uses them yet.
 
 ## Setup
 
-`scripts/setup.sh` installs the tool versions the online checks use, into `~/ttsetup` and `tt/`, then runs the program checks and the RTL tests. It needs Linux x86-64, git, make, Python 3.11 or 3.12 with venv, and Icarus Verilog 12.0 or later unless you pass `--install-iverilog`. The first run downloads about 0.6 GB, most of it the PDK, and uses 1.5 GB of disk. The installs take a minute or two on a fast connection; the program checks and the RTL tests after them take about 45 and 7 minutes, about 70 together on GitHub's runner (`--no-test` skips them). After it, `. ~/ttsetup/env.sh` prepares each new shell. `--install-iverilog` adds Icarus 13.0, which gate level needs, and `--harden` adds the container for a local build: `scripts/setup.sh --help` has the details. Run a local build from a shell with `env.sh`: without its `PDK_ROOT`, LibreLane downloads the PDK again, into `~/.ciel`.
+`scripts/setup.sh` installs the tool versions the online checks use, into `~/ttsetup` and `tt/`, then runs the program checks and the RTL tests. It needs Linux x86-64, git, make, Python 3.11 or 3.12 with venv, and Icarus Verilog 12.0 or later unless you pass `--install-iverilog`. The first run downloads about 0.6 GB, most of it the PDK, and uses 1.5 GB of disk. The installs take a minute or two on a fast connection; the program checks and the RTL tests after them take about 55 and 7 minutes, about 85 together on GitHub's runner (`--no-test` skips them). After it, `. ~/ttsetup/env.sh` prepares each new shell. `--install-iverilog` adds Icarus 13.0, which gate level needs, and `--harden` adds the container for a local build: `scripts/setup.sh --help` has the details. Run a local build from a shell with `env.sh`: without its `PDK_ROOT`, LibreLane downloads the PDK again, into `~/.ciel`.
 
 ## Tests
 

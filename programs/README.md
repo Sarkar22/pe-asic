@@ -1,6 +1,6 @@
 # Programs
 
-The programs of section 11.2 of [`docs/ISA.md`](../docs/ISA.md), 66 files, with the benches that check
+The programs of section 11.2 of [`docs/ISA.md`](../docs/ISA.md), 69 files, with the benches that check
 them on the simulator in [`sim/`](../sim). Python 3, standard library only.
 
 ## Running
@@ -8,7 +8,7 @@ them on the simulator in [`sim/`](../sim). Python 3, standard library only.
 From the repository root:
 
 ```
-python3 programs/check.py            # every bench: about 45 minutes with 4 cores (bench/eth_hd.py runs 4 workers)
+python3 programs/check.py            # every bench: about 55 minutes with 4 cores (bench/eth_hd.py runs 4 workers)
 python3 programs/check.py can usb    # only the benches whose names contain one of the words
 ```
 
@@ -22,7 +22,8 @@ same command on every push and pull request.
 - The firmware sees only its pads and the mailbox, as on the chip. The bench loads it with the host
   calls of `sim/sim.py` and talks to it through the mailbox words.
 - Device models (a UART sender, SPI and I2C targets, an EEPROM, a TAP chain, an SWD target, a PS/2 host,
-  USB and CAN nodes, an STM8's SWIM, an ATxmega's PDI, a CD4021B shift register and NES consoles, and so on)
+  USB and CAN nodes, an STM8's SWIM, an ATxmega's PDI, a CD4021B shift register and NES consoles, a DSI
+  ballast, DALI control gear, an S/PDIF receiver, and so on)
   react to pad levels only. The board model is a wired-AND bus with pull-ups, and some benches add a rise
   time, skew, jitter or clock error.
 - Decoders take the recorded pin trace and the protocol's own parameters and rules, never a constant or
@@ -31,7 +32,9 @@ same command on every push and pull request.
   speed, the Bosch CAN 2.0 specification, IEEE 802.3 Clause 22 for MDIO, LIN 2.1, IEEE 1284, the NEC IR
   format, HDMI CEC, Chapweske's description of PS/2, the Philips I2S bus specification for I2S, the TDM mode
   of TI's TLV320ADC3140 data sheet for TDM, ST's UM0470 for SWIM, chapter 32 of the XMEGA AU manual (8331)
-  for PDI, and TI's CD4021B data sheet (SCHS024C) for the NES gamepad's shift register; no first-hand document
+  for PDI, TI's CD4021B data sheet (SCHS024C) for the NES gamepad's shift register, Tridonic's DSI
+  specification V2.0 for DSI, Microchip's AN1465 for DALI, and Cirrus Logic's AN22 and TI's DIX4192 data sheet
+  for S/PDIF; no first-hand document
   gives the NES console's own timing, so its bench names the secondary sources it takes it from. Each bench
   says which numbers it uses. SPI sets no clock rate, so the SPI benches use the rates section 11.2 gives.
 - Many checks run a program on every thread and at all four alignments of its start cycle. A thread
@@ -40,8 +43,9 @@ same command on every push and pull request.
   host stalls. Some benches also run deliberately broken copies of a program and check that they fail.
 
 Most device models and decoders were written alongside the firmware, so a misreading shared by both would
-not show; the three checkers of the next section were written before it, and the three of the section after
-that before their programs were ported. Nothing here has run on hardware.
+not show; the three checkers of the next section were written before it, the three of the section after
+that before their programs were ported, and the three of the flexibility trial's section before their
+programs. Nothing here has run on hardware.
 
 ## Checkers for 10BASE-T and USB low speed
 
@@ -119,6 +123,34 @@ Their benches, `swim.py`, `avr_pdi.py` and `nes.py`, plant damaged frames (a wro
 missing acknowledge), take the timing the documents give to its limits, and end with broken copies of the
 programs and broken device models, each of which must fail.
 
+## Checkers for the flexibility trial's protocols
+
+DSI, DALI and S/PDIF are the three protocols that drand round 34486475 drew for the
+[flexibility trial](../flex/README.md) after the hardware froze. Their programs were written after the draw, for
+the frozen hardware, from the protocols' public documents (with one deviation, which
+[flex/RESULTS.md](../flex/RESULTS.md) lists). For each, a checker in `bench/` was written from the protocol's
+documents before any of its firmware existed, and its partner model came next:
+
+- `dsi_check.py` judges a DSI line against Tridonic's DSI specification V2.0 (2001): the idle level and every
+  transmission bit within 833.3 us +-10% (3.1), the Manchester coding with a 1 as high then low (4.1), the start
+  bit, the 4 stop bits and at least 5 ms between frames (4.2), and the values the frames carry.
+  `dsi_check_test.py` is its self-test, whose checks count for `bench/dsi_check.py`. The ballast model,
+  `dsi_ballast.py`, follows 4.1 to 4.3.1 and 5.1.
+- `dali_check.py` judges the TX and RX pins of the transceiver in Microchip AN1465's Figure 5 against AN1465, NEC's
+  U17333EE1V0AN00 (section 2.2) and TI's SLAA422A (section 4.4): the Manchester timing of the frames sent, their
+  17 bits, stop bits and content, Figure 10's gaps between frames on the bus, and the control gear's reply window.
+  Its self-test runs in `dali.py` and counts for `bench/dali_check.py`. The control gear in `dali.py` follow NEC's
+  tables and listing and Microchip's TB3200.
+- `spdif_check.py` judges an S/PDIF line against Cirrus Logic's AN22, TI's DIX4192 data sheet (SBFS031F), ST's
+  AN5073, the WM8804 data sheet and Linux's `asoundef.h`: the rate, every edge's distance from the grid of unit
+  intervals, the preambles, the biphase-mark coding, even parity, the order of the subframes, the channel status
+  block and the word length. `spdif_rx.py`, a receiver on the intervals between transitions after AN5073 (1.3.1)
+  and the DIX4192 data sheet, shares no code with it and was also written before the program. Their self-tests
+  run in `spdif.py` and count for those files.
+
+`flex/judge.py` then judged one run of each program, recorded on the simulator and on the RTL, with sigrok's
+decoders: [flex/RESULTS.md](../flex/RESULTS.md).
+
 ## Layout
 
 - `basic/`: UART, SPI, write-only I2C, WS2812 and 1-Wire, plus a memory load. Section 11.1's 101-, 97- and
@@ -126,10 +158,10 @@ programs and broken device models, each of which must fail.
 - `standard/`: the four programs of the 135-word set in section 11.1 (UART TX and RX, SPI, the full I2C
   controller), and more protocols written with them.
 - `trimmed/`: UART TX, UART RX and the I2C controller cut down so that four programs fit one 128-word memory.
-- `extra/`: six more protocols, and the NES gamepad's console and pad.
+- `extra/`: six more protocols, the NES gamepad's console and pad, and the flexibility trial's DSI and DALI.
 - `advanced/`: larger programs. Some use two or three threads, and `usb_dev.s`, `can.s`, `eth_arp.s`,
-  `eth_hd.s`, `usb_enum.s`, `spi_unit.s`, `can_unit.s`, `sd_unit.s`, `i2s_ctl.s`, `i2s_tgt.s`, `swim.s` and
-  `avr_pdi.s` need the 512-word memory.
+  `eth_hd.s`, `usb_enum.s`, `spi_unit.s`, `can_unit.s`, `sd_unit.s`, `i2s_ctl.s`, `i2s_tgt.s`, `swim.s`,
+  `avr_pdi.s` and `spdif_tx.s` need the 512-word memory.
 - `bench/`: the benches. `check.py` runs the modules listed in its `BENCHES`.
 
 Names repeat across folders, as different code, with two exceptions: `basic/uart_tx.s`,
@@ -180,6 +212,8 @@ push-pull line on an open-drain bus).
 | `extra/nec_tx.s` | NEC IR transmit | Carrier frequency and duty, leader, bit times and the 32-bit frame, from the pad |
 | `extra/nes_console.s` | NES console reading a gamepad | 60 Hz frames against a CD4021B model with tPD up to 320 ns: every byte (patterns that differ reversed), every frame period, the latch and clock inside the part's limits at 5 V and as the secondary sources state; 4 threads x 2 alignments |
 | `extra/nes_pad.s` | NES gamepad: the pad's CD4021B | Against the quoted, the measured and a minimum-width console: the data line within tPD of a CD4021B run on the same pins at every edge and 0 after the eighth bit, the measured console also on 4 threads x 4 alignments; clock half periods down to 12 cycles; a latch in mid-frame; buttons posted while the latch is high |
+| `extra/dsi_ctl.s` | DSI control unit (Tridonic's DSI specification V2.0): a forward frame on `uo1` for each value the host posts | Every frame judged by `bench/dsi_check.py` and taken by a ballast model: 12 values as fast as the mailbox takes them, every transmission bit 41,667 cycles (833.34 us), 5.417 ms from the stop bits to the next start bit, the first start bit 8.75 ms after RUN; one frame on each of 4 threads x 4 alignments; values 40 ms apart, each start bit 20,834 cycles after its post, within 12; a posted word sends its low byte; the ballast model against lines built from the document, a faulty start bit among them; 9 broken copies and 3 broken ballasts caught |
+| `extra/dali.s` | DALI control device (Microchip AN1465): forward frames sent on TX (`uo1`) and backward frames read on RX (`ui3`), through AN1465 Figure 5's transceiver | Against two control gear written from NEC's U17333EE1V0AN00 and Microchip's TB3200, judged by `bench/dali_check.py`: a 17-step script of queries, levels, groups and the DTR, every result as NEC's tables give, each command that must come twice posted twice within 100 ms, the first frame 26 Te or more after RUN; commissioning, with COMPARE answered by both gear at once, by one and by none; two queries on 4 threads x 4 alignments; replies 7 and 22 Te after the stop bits from gear 9.5% fast and slow, at 6.5 Te (a real ballast's) and at 24 Te, the bus rising 40 us late, gear 15% fast and slow; no gear, two gear colliding, two answering at once, glitches with and without a reply, a backward frame with no mid-bit edge and one with a tenth bit, the bus held low; activity in a reply's stop bits, a reply at TB3200's 10.5 ms counted from the two stop bits, a command that must come twice sent once, levels outside MIN and MAX LEVEL, a host that posts late; 12 broken copies and 6 broken models caught |
 | `advanced/manch_rx.s` | Manchester receive with clock recovery | Four rates on every thread at several phases, a 600-byte frame with the sender 2% fast, runs of 0x00 and 0xFF, three frames, line idling high |
 | `advanced/dmx_tx.s` | DMX512 transmit | A full 512-slot universe decoded at the pad with break and MAB measured; every thread and alignment; a 1.4 ms host stall |
 | `advanced/dmx_rx.s` | DMX512 receive | Slot windows at 1, 250 and 509; shortest legal break and MAB; long break; sender 2% fast and slow; marks between slots; non-zero start code ignored |
@@ -211,3 +245,4 @@ push-pull line on an open-drain bus).
 | `advanced/xy2_unit.s` | XY2-100 controller on three shift units started at one cycle: one makes CLK and SYNC, the others send the X and Y positions with even parity appended | A reader of the XY2-100 frame (bits read at CLK's falling edges, control bits 0 0 1, positions MSB first, even parity, SYNC low on the parity bit only): 6 frames back to back on 8 thread placements and alignments, extreme positions, a single frame; SYNC, X and Y change only in cycles where CLK rises, and CLK rises every 25 cycles (2 Mbit/s) from the shared start cycle; a start cycle the threads reach too late is seen |
 | `advanced/i2s_ctl.s` | I2S and TDM controller on two shift units started at one cycle: one makes SCK and WS (FS) from a pattern table, the other sends SD and receives the target's SD at SCK's rising edges | Against a slave transmitter model and readers written from the Philips I2S bus specification and the TLV320ADC3140's TDM mode (TX_OFFSET 1, BCLK_POL 1): I2S at 48 kHz with 2 x 32 and 2 x 16 bits and at 8 kHz, TDM at 48 kHz with 8 x 16 and 4 x 32 bits and at 8 kHz with one 8-bit slot, on 8 thread pairs and alignments; every word on the bus and every received bit, the I2S Table 1 timing (and the TDM data sheet's) on every edge; the receive half's start from TPER 3 to 5 against TFRAC; TPER 2 with the bus right and the receive start missed; 3 broken copies caught |
 | `advanced/i2s_tgt.s` | I2S and TDM target on one shift unit: the receive half samples SD at SCK's rising edges, the send half moves SD out after them, and a wait on SCK and WS (FS) together starts both on each frame's first edge | Against a controller model written from the same documents, with sub-cycle phases and WS (FS) and SD 0 to 2 cycles after its falling edges: I2S at 48 kHz with 2 x 32 and 2 x 16 bits and at 8 kHz, TDM at 48 kHz with 4 x 16 and 2 x 32 bits and at 8 kHz with one 8-bit slot, on 4 threads, alignments and phases; every received frame, SD out as the controller latched it, setup at least 0.2T and hold at least 0 (8 ns for TDM); the restart limit (half period 5 clean, 4.5 not), TDM at 128 fs failing it, and a single frame at half period 3; 3 broken copies caught |
+| `advanced/spdif_tx.s` | S/PDIF transmitter (IEC 60958, consumer format) on the shift unit: 24-bit stereo from a table in memory, at 22.05 kHz, on `uo6` | Judged by `bench/spdif_check.py` and taken by the receiver model `bench/spdif_rx.py`: every subframe's preamble, sample, V, U, C and even parity, the channel status block, the rate (22,050.7 Hz) and every edge within 0.1 unit intervals of the grid; 24 frames on 4 threads x 4 alignments; 194 frames of a sine, the run the trial judges; 400 frames, the receiver's whole block; streams of 1 to 193 frames; tables of zeros, ones, alternating and walking bits; three streams back to back with a new table and channel status block; 32, 44.1 and 48 kHz on 4 threads x 4 alignments, and 96 kHz past the feed; the feed's margin at each rate; the checker and the receiver against lines built from the DIX4192 data sheet's Figure 10, with a fault for each rule; 13 broken copies, 9 broken receivers and 4 broken checkers caught |

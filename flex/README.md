@@ -70,7 +70,7 @@ A decoder is in the pool only if all of these hold. None of them asks whether ou
 
 ## Repeat the draw
 
-The draw has been made: round 34486475 picked dsi, dali and spdif ([DRAW.md](DRAW.md)).
+The draw has been made: round 34486475 picked dsi, dali and spdif ([DRAW.md](DRAW.md)). Their results, as `judge.py` gives them, are in [RESULTS.md](RESULTS.md).
 
 ```sh
 curl -s https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/34486475
