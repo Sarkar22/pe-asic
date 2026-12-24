@@ -1,0 +1,34 @@
+name: precheck_frozen
+
+# Runs Tiny Tapeout's current precheck on the GDS published in the hw-freeze Release, unchanged.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download the frozen submission and check its hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download hw-freeze --repo "$GITHUB_REPOSITORY" --pattern tt_submission.zip --dir dl
+          echo "f577270e05d664802e1775e8216a8113bca01639a910563f20cda49cec3123b4  dl/tt_submission.zip" | sha256sum -c -
+          mkdir sub
+          unzip -q dl/tt_submission.zip -d sub
+          sha256sum sub/tt_submission/*.gds
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tt_submission
+          path: sub/*
+
+  precheck:
+    needs: fetch
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Run Tiny Tapeout Precheck
+        uses: TinyTapeout/tt-gds-action/precheck@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a on 2026-12-23
+        with:
+          tools-ref: 18d837117bb87eb958fb0bd8702b498aed1652f7 # tt-support-tools main on 2026-12-23

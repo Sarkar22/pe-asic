@@ -14,19 +14,19 @@ jobs:
           submodules: recursive
 
       - name: Build GDS
-        uses: TinyTapeout/tt-gds-action@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a on 2026-11-24
+        uses: TinyTapeout/tt-gds-action@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a on 2026-12-23
         with:
           pdk: ihp-sg13cmos5l
-          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f # tt-support-tools main on 2026-11-05, the same pin as scripts/setup.sh
+          tools-ref: 18d837117bb87eb958fb0bd8702b498aed1652f7 # tt-support-tools main on 2026-12-23
 
   precheck:
     needs: gds
     runs-on: ubuntu-24.04
     steps:
       - name: Run Tiny Tapeout Precheck
-        uses: TinyTapeout/tt-gds-action/precheck@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a on 2026-11-24
+        uses: TinyTapeout/tt-gds-action/precheck@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a on 2026-12-23
         with:
-          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f # tt-support-tools main on 2026-11-05, the same pin as scripts/setup.sh
+          tools-ref: 18d837117bb87eb958fb0bd8702b498aed1652f7 # tt-support-tools main on 2026-12-23
 
   gl_test:
     needs: gds
@@ -38,13 +38,4 @@ jobs:
           submodules: recursive
 
       - name: GL test
-        uses: TinyTapeout/tt-gds-action/gl_test@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a on 2026-11-24
-
-  viewer:
-    needs: gds
-    runs-on: ubuntu-24.04
-    permissions:
-      pages: write # to deploy to Pages
-      id-token: write # to verify the deployment originates from an appropriate source
-    steps:
-      - uses: TinyTapeout/tt-gds-action/viewer@df73a1e7b52e940423ff55f9354b2b8140d38cb7 # ttihp27a on 2026-11-24
+        uses: TinyTapeout/tt-gds-action/gl_test@cb8b42247b1281559588339aa31dc0229e10a273 # ttihp27a on 2026-12-23
